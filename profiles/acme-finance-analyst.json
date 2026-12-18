@@ -1,0 +1,21 @@
+{
+  "id": "acme-finance-analyst",
+  "identity": "outsider-1",
+  "title": "finance analyst",
+  "confirmed": true,
+  "responsibilities": [],
+  "outcomes": [
+    "Close the month on time"
+  ],
+  "routines": [],
+  "collaborators": [],
+  "decision_limits": [],
+  "escalation_thresholds": [],
+  "sharing": {
+    "private_topics": [],
+    "sources": []
+  },
+  "layout": {
+    "mode": "full"
+  }
+}

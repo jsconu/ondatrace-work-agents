@@ -1,0 +1,53 @@
+{
+  "id": "acme-engineer",
+  "identity": "eng-1",
+  "title": "software engineer",
+  "confirmed": true,
+  "responsibilities": [
+    {
+      "id": "auth-backlog",
+      "summary": "Own the authentication backlog",
+      "signal": "build_in_iterations",
+      "source": "stated"
+    },
+    {
+      "id": "code-reviews",
+      "summary": "Review other engineers' changes",
+      "signal": "review_others_work",
+      "source": "stated"
+    }
+  ],
+  "outcomes": [
+    "Portal single sign-on shipped"
+  ],
+  "routines": [
+    {
+      "summary": "Check the sprint board",
+      "cadence": "daily"
+    },
+    {
+      "summary": "Coordinate the Friday rollout",
+      "cadence": "weekly"
+    }
+  ],
+  "collaborators": [
+    {
+      "who": "prod-1",
+      "relationship": "depends_on_me"
+    }
+  ],
+  "decision_limits": [],
+  "escalation_thresholds": [],
+  "sharing": {
+    "private_topics": [
+      "drafts"
+    ],
+    "sources": [
+      "sprint board",
+      "code review queue"
+    ]
+  },
+  "layout": {
+    "mode": "full"
+  }
+}

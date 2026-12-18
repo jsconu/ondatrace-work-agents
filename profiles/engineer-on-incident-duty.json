@@ -1,0 +1,40 @@
+{
+  "id": "engineer-on-incident-duty",
+  "identity": "eng-2",
+  "title": "software engineer",
+  "confirmed": true,
+  "responsibilities": [
+    {
+      "id": "incident-duty",
+      "summary": "Respond to production incidents this week",
+      "signal": "respond_to_incoming",
+      "source": "stated",
+      "module_titles": {
+        "intake_queue": "Incidents"
+      }
+    },
+    {
+      "id": "payments-backlog",
+      "summary": "Build payments features in iterations",
+      "signal": "build_in_iterations",
+      "source": "stated"
+    }
+  ],
+  "outcomes": [
+    "Keep payments available"
+  ],
+  "routines": [],
+  "collaborators": [],
+  "decision_limits": [],
+  "escalation_thresholds": [],
+  "sharing": {
+    "private_topics": [],
+    "sources": [
+      "incident pager",
+      "sprint board"
+    ]
+  },
+  "layout": {
+    "mode": "full"
+  }
+}

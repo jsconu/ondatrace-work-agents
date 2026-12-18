@@ -1,0 +1,69 @@
+{
+  "id": "engineering-lead-hybrid",
+  "identity": "lead-1",
+  "title": "engineering lead",
+  "confirmed": true,
+  "responsibilities": [
+    {
+      "id": "team-reviews",
+      "summary": "Review the team's changes",
+      "signal": "review_others_work",
+      "source": "stated"
+    },
+    {
+      "id": "own-tickets",
+      "summary": "Still write code on a few tickets",
+      "signal": "build_in_iterations",
+      "source": "stated",
+      "module_titles": {
+        "agile_board": "My tickets"
+      }
+    },
+    {
+      "id": "team-blockers",
+      "summary": "Clear blockers across the team's dependencies",
+      "signal": "coordinate_teams",
+      "source": "inferred",
+      "why": "You mentioned chasing other teams for answers twice in your typical week",
+      "confirmed": true
+    }
+  ],
+  "outcomes": [
+    "Team ships the quarter's platform goals"
+  ],
+  "routines": [
+    {
+      "summary": "Run standup",
+      "cadence": "daily"
+    }
+  ],
+  "collaborators": [
+    {
+      "who": "proj-1",
+      "relationship": "both"
+    }
+  ],
+  "decision_limits": [
+    {
+      "summary": "Change sprint scope",
+      "authorized_by": null
+    }
+  ],
+  "escalation_thresholds": [],
+  "sharing": {
+    "private_topics": [
+      "one-on-one notes"
+    ],
+    "sources": [
+      "code review queue",
+      "sprint board"
+    ]
+  },
+  "layout": {
+    "mode": "full",
+    "removed": [
+      "status_draft",
+      "decision_log"
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "id": "acme-project-manager",
+  "identity": "proj-1",
+  "title": "project manager",
+  "confirmed": true,
+  "responsibilities": [
+    {
+      "id": "portal-delivery",
+      "summary": "Coordinate the teams delivering the portal",
+      "signal": "coordinate_teams",
+      "source": "stated"
+    }
+  ],
+  "outcomes": [
+    "Portal delivered on the committed dates"
+  ],
+  "routines": [
+    {
+      "summary": "Prepare the weekly status report",
+      "cadence": "weekly"
+    }
+  ],
+  "collaborators": [
+    {
+      "who": "eng-1",
+      "relationship": "i_depend_on"
+    },
+    {
+      "who": "sponsor-1",
+      "relationship": "both"
+    }
+  ],
+  "decision_limits": [],
+  "escalation_thresholds": [
+    "Any customer promise at risk"
+  ],
+  "sharing": {
+    "private_topics": [],
+    "sources": [
+      "plan",
+      "RAID log"
+    ]
+  },
+  "layout": {
+    "mode": "full"
+  }
+}

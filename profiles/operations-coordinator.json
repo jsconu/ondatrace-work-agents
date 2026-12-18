@@ -1,0 +1,33 @@
+{
+  "id": "operations-coordinator",
+  "identity": "ops-1",
+  "title": "operations coordinator",
+  "confirmed": true,
+  "responsibilities": [
+    {
+      "id": "service-requests",
+      "summary": "Work the facilities request queue",
+      "signal": "run_operations",
+      "source": "stated"
+    }
+  ],
+  "outcomes": [
+    "Requests closed inside service deadlines"
+  ],
+  "routines": [
+    {
+      "summary": "Check the request queue",
+      "cadence": "daily"
+    }
+  ],
+  "collaborators": [],
+  "decision_limits": [],
+  "escalation_thresholds": [],
+  "sharing": {
+    "private_topics": [],
+    "sources": []
+  },
+  "layout": {
+    "mode": "brief"
+  }
+}

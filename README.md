@@ -4,7 +4,7 @@ An AI workspace that understands your job and connects your work to the rest of 
 
 You tell your assistant what you're responsible for. It builds a work hub around those responsibilities. You share the commitments other teams depend on, and you see when their decisions change your work.
 
-**Status: planning stage.** What exists today is the Acme story written as fixtures with expected results, the shared record contracts, and tests that check both. There's no skill to download yet and no demo to click. The full plan is in [docs/PLAN.md](docs/PLAN.md).
+**Status: early build.** What exists today is the Acme story written as fixtures with expected results, the shared record contracts, and the profile and hub composer behind the interview skill, all with tests. There's no packaged skill or clickable demo yet. The full plan is in [docs/PLAN.md](docs/PLAN.md).
 
 ## The idea in one example
 
@@ -28,8 +28,11 @@ When the decision comes back, it flows through the same workspaces. Nothing is w
 |---|---|
 | `docs/PLAN.md` | The product and engineering plan |
 | `schemas/` | JSON Schemas for shared records, identities and events |
-| `modules/registry.json` | The fixed list of hub module types |
-| `core/` | Access rules, contract validation and a small event replay for fixtures |
+| `modules/registry.json` | The fixed list of hub module types and the responsibility signals that choose them |
+| `skills/work-hub/SKILL.md` | Interview, preview, edit and save instructions for the assistant |
+| `profiles/` | Editable starting profiles: the four Acme roles, a hybrid lead, an engineer on incident duty and an operations coordinator |
+| `renderers/markdown.py` | The profile and hub preview the person reviews |
+| `core/` | Access rules, contract validation, profile composition and a small event replay for fixtures |
 | `examples/acme/` | Synthetic identities, baseline records, events and hand-written expected results |
 | `tests/` | Contract tests and the Acme scenario tests |
 
@@ -54,6 +57,11 @@ python -m core.validate examples/acme
 - Replaying the sprint move twice creates nothing new.
 - A newer forecast doesn't replace a promise. The promise changes only when the account owner records the customer's answer.
 - Four distinct actions are specified, one per viewer, and each points at a record that viewer can read.
+- Two software engineers with the same title get different hubs. The composer never reads the title.
+- A hybrid engineering lead needs only a profile file, no code change.
+- Inferred responsibilities shape nothing until the person says yes, and a profile can't be saved until it's confirmed.
+- A claimed decision right stays unusable until someone authorizes it.
+- Keep, move, remove and missing-work edits survive when the hub is regenerated.
 
 ## Limits worth knowing
 
@@ -61,7 +69,7 @@ The replay code applies fixtures so the tests can check expected results. It isn
 
 ## Build order
 
-The plan lists eight issues in build order. Issues 01 and 02 are the fixtures and contracts here. Next is the interview and profile editor.
+The plan lists eight issues in build order. Issues 01 to 03 are done: fixtures, contracts, and the interview and profile editor. Next is rendering the first four hubs with real content from the Acme records.
 
 ## Contributing a new occupation
 

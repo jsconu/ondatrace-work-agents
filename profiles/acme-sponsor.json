@@ -1,0 +1,35 @@
+{
+  "id": "acme-sponsor",
+  "identity": "sponsor-1",
+  "title": "executive sponsor",
+  "confirmed": true,
+  "responsibilities": [
+    {
+      "id": "portal-objective",
+      "summary": "Own the portal objective and decide scope tradeoffs",
+      "signal": "own_business_outcomes",
+      "source": "stated"
+    }
+  ],
+  "outcomes": [
+    "Customer portal live with single sign-on"
+  ],
+  "routines": [],
+  "collaborators": [],
+  "decision_limits": [
+    {
+      "summary": "Approve scope tradeoffs that keep the launch objective",
+      "authorized_by": "org-delegation-2"
+    }
+  ],
+  "escalation_thresholds": [],
+  "sharing": {
+    "private_topics": [],
+    "sources": [
+      "KPI report"
+    ]
+  },
+  "layout": {
+    "mode": "full"
+  }
+}

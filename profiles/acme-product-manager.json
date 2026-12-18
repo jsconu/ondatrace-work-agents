@@ -1,0 +1,41 @@
+{
+  "id": "acme-product-manager",
+  "identity": "prod-1",
+  "title": "product manager",
+  "confirmed": true,
+  "responsibilities": [
+    {
+      "id": "portal-scope",
+      "summary": "Own the portal's release scope and the customer problems behind it",
+      "signal": "own_customer_problems",
+      "source": "stated"
+    }
+  ],
+  "outcomes": [
+    "Portal launch meets the customer need"
+  ],
+  "routines": [
+    {
+      "summary": "Triage customer feedback",
+      "cadence": "weekly"
+    }
+  ],
+  "collaborators": [
+    {
+      "who": "eng-1",
+      "relationship": "i_depend_on"
+    }
+  ],
+  "decision_limits": [],
+  "escalation_thresholds": [],
+  "sharing": {
+    "private_topics": [],
+    "sources": [
+      "roadmap",
+      "feedback log"
+    ]
+  },
+  "layout": {
+    "mode": "full"
+  }
+}

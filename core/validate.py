@@ -50,9 +50,21 @@ def validate_scenario(folder: Path) -> list:
     return problems
 
 
+def validate_profiles(folder: Path) -> list:
+    from .profile import compose
+    registry = json.loads((ROOT / "modules" / "registry.json").read_text())
+    problems = []
+    for path in sorted(folder.glob("*.json")):
+        try:
+            compose(json.loads(path.read_text()), registry)
+        except ContractError as error:
+            problems.append(f"{path.name}: {error}")
+    return problems
+
+
 def main(argv: list) -> int:
     folder = Path(argv[1]) if len(argv) > 1 else ROOT / "examples" / "acme"
-    problems = validate_scenario(folder)
+    problems = validate_scenario(folder) + validate_profiles(ROOT / "profiles")
     if problems:
         for problem in problems:
             print(f"FAIL {problem}")
