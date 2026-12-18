@@ -34,7 +34,8 @@ When the decision comes back, it flows through the same workspaces. Nothing is w
 | `profiles/` | Editable starting profiles: the four Acme roles, a hybrid lead, an engineer on incident duty and an operations coordinator |
 | `renderers/` | The profile preview, the Markdown hub snapshot and the demo page generator |
 | `demo/index.html` | The interactive demo, built from the fixtures by `python -m renderers.demo` |
-| `core/` | Access rules, contract validation, profile composition, change detection, event replay, approved team sharing, and a reference service boundary |
+| `core/` | Access rules, contracts and writes, profiles, the workspace pipeline, change detection, delivery risk, the organization model, name matching, team sharing, and a reference service boundary |
+| `core/detectors/` | The library of cross-functional detectors, one function per pattern |
 | `examples/acme/` | Synthetic identities, baseline records, events and hand-written expected results |
 | `tests/` | Contract tests and the Acme scenario tests |
 
@@ -82,6 +83,11 @@ Download `work-hub.skill` from the [latest release](https://github.com/jsconu/on
 - Seeing a record isn't the same as being responsible for it. Flags and next steps come only from records inside the objectives or initiatives a person's responsibilities name, or from their own work.
 - An approved decision reaches the engineer whose work it changes, with or without a proposal attached, and creates a follow-up for every customer commitment it touches.
 - The newest forecast for a piece of work wins over older ones.
+- Each of the eleven detectors has its own test. A finding is shown only to people who can read every record it's based on, it's dropped if nobody can, and it resolves itself when the condition goes away.
+- An organization model routes alerts: contributors to an objective are informed, owners who left are replaced by their manager, and high-value problems go to a verified approver within their limit, or to a delegate. Unverified or expired relationships grant nothing.
+- When work outside a team blocks that team's promise, the upstream owner hears about it only if the promise's owner opted in. Even then the notice says only when the work is needed and who to contact.
+- Name matching suggests records that may describe the same initiative, says which terms they share, and never merges anything.
+- A simulated 40-person organization across four initiatives checks that one infrastructure delay reaches the sales deal at the end of the chain, that unrelated initiatives stay quiet, and that every alert, finding and hub respects access. Detection plus every hub runs in well under a second.
 - `tests/scenarios/` holds the eleven cross-functional scenarios from an outside engineering review, plus every case its follow-up code review reproduced, on a second synthetic organization.
 - A summary reaches a team folder only after the group's publisher approves it. Links some members can't see are left out, and a source marked no-redistribute can't be proposed.
 - Two edits to the same shared record from the same version are flagged, and neither overwrites the other.
@@ -93,7 +99,7 @@ Download `work-hub.skill` from the [latest release](https://github.com/jsconu/on
 
 ## Limits worth knowing
 
-Change detection covers one pattern so far: a promise that depends, at any depth, on work whose forecast or planned finish lands after the promised date. Resource contention, contradictory decisions, ownership gaps and the other patterns in the outside review aren't built yet. Nothing pulls from a real ticket system. The access rules are an in-memory model of the design, not a security boundary. The demo page bundles all five precomputed views, so its source shows everything. It demonstrates what each person would see, not how access is enforced. `core/service.py` is a reference model of the boundary a hosted service needs, written so the tests have something to attack. It has no network, no real authentication and no storage. The plan also calls for checking whether the Delivery Agents service and its MCP integration can be reused before building another backend; that review hasn't happened yet.
+Detection now covers schedule conflicts plus eleven patterns: resource contention, contradictory decisions, promises built on descoped work, work for retired objectives, ownership gaps, failed handoffs, stale assumptions, duplicate work, financial exposure, opportunities and precedents. Each reads plain record fields documented in `core/detectors/patterns.py`, and none pulls from a real ticket system yet. The access rules are an in-memory model of the design, not a security boundary. The demo page bundles all five precomputed views, so its source shows everything. It demonstrates what each person would see, not how access is enforced. `core/service.py` is a reference model of the boundary a hosted service needs, written so the tests have something to attack. It has no network, no real authentication and no storage. The plan also calls for checking whether the Delivery Agents service and its MCP integration can be reused before building another backend; that review hasn't happened yet.
 
 ## Build order
 

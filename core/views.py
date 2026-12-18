@@ -118,6 +118,16 @@ def _highlights(module, identity, index):
                 else:
                     lead = f"Planned to finish {describe(detail['delivery'])}."
                 out.append((work, f"{lead} A commitment due {describe(due)} depends on it."))
+        # A promise owner outside my team may have opted in to telling me.
+        flagged = {record["id"] for record, _ in out}
+        for notice in index.of_kind("risk"):
+            data = notice.get("data", {})
+            work = index.by_id.get(data.get("work"))
+            if data.get("pattern") == "dependency-notice" and notice["status"] == "open" and work is not None \
+                    and work["owner"] == identity and work["id"] not in flagged:
+                flagged.add(work["id"])
+                out.append((work, f"Needed by {describe(data['needed_by'])} for work that depends on it. "
+                                  f"Contact {data['contact']}."))
     elif module == "roadmap":
         for commitment in index.at_risk_commitments():
             if not index.in_scope(commitment):

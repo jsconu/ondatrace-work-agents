@@ -110,7 +110,39 @@ def _answered(commitment, decision_id):
     return decision_id in commitment.get("evidence", []) and commitment.get("data", {}).get("customer_response")
 
 
+def _upstream_notices(w, commitment, draft, notices):
+    """Tell blockers who can't read the promise, but only if its owner opted in.
+
+    Whether to reveal that something depends on someone's work is the promise
+    owner's call: data.share_with_upstream on the commitment. The notice goes
+    only to the blocker, says only when the work is needed and who to contact,
+    and points only at the blocker's own work.
+    """
+    readers = commitment["audience"]
+    unreachable = []
+    for detail in draft["data"]["blocking_detail"]:
+        work = w.store[detail["work"]]
+        if can_read(work["owner"], {"audience": readers}, w.model):
+            continue
+        unreachable.append(work["owner"])
+        if not commitment.get("data", {}).get("share_with_upstream"):
+            continue
+        due = draft["data"]["deadline"]
+        notice_id = f"notice-{commitment['id']}-{work['id']}"
+        notices.add(notice_id)
+        w.write({
+            "id": notice_id, "kind": "risk", "basis": "inference", "status": "open",
+            "summary": f"Work that depends on yours needs it by {describe(due)}. Contact {commitment['owner']}",
+            "owner": work["owner"], "audience": f"personal:{work['owner']}", "about": [work["id"]],
+            "data": {"pattern": "dependency-notice", "needed_by": due, "contact": commitment["owner"],
+                     "work": work["id"]},
+        }, act=[work["owner"]])
+    if unreachable:
+        draft["data"]["unreachable_blockers"] = sorted(set(unreachable))
+
+
 def _conflicts(w):
+    notices = set()
     for commitment in _of_kind(w.store, "commitment"):
         if commitment["status"] != "active":
             continue
@@ -123,12 +155,18 @@ def _conflicts(w):
                 draft["status"] = "addressed"
                 draft["data"]["addressed_by"] = decision["id"]
                 act, inform = [], [commitment["owner"]]
+            else:
+                _upstream_notices(w, commitment, draft, notices)
             w.write(draft, act, inform)
         elif existing is not None and existing["status"] != "resolved":
             resolved = dict(existing)
             resolved["status"] = "resolved"
             resolved["summary"] = f"Commitment due {describe(deadline(commitment))} is covered by the current forecast"
             w.write(resolved, inform=[commitment["owner"]])
+    for record in list(w.store.values()):
+        if record.get("data", {}).get("pattern") == "dependency-notice" and record["status"] == "open" \
+                and record["id"] not in notices:
+            w.write(dict(record, status="resolved"), inform=[record["owner"]])
 
 
 def _follow_through(w):
