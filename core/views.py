@@ -122,8 +122,10 @@ def _highlights(module, identity, index):
         flagged = {record["id"] for record, _ in out}
         for notice in index.of_kind("risk"):
             data = notice.get("data", {})
+            if data.get("pattern") != "dependency-notice":
+                continue
             work = index.by_id.get(data.get("work"))
-            if data.get("pattern") == "dependency-notice" and notice["status"] == "open" and work is not None \
+            if notice["status"] == "open" and work is not None \
                     and work["owner"] == identity and work["id"] not in flagged:
                 flagged.add(work["id"])
                 out.append((work, f"Needed by {describe(data['needed_by'])} for work that depends on it. "
