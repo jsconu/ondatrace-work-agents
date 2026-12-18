@@ -21,16 +21,21 @@ def render_hub(view: dict, name: str, role: str) -> str:
     else:
         lines.append("**Next step:** Nothing needs you right now.")
     lines.append("")
+    quiet = []
     for module in view["modules"]:
         label = module["title"] or LABELS.get(module["type"], module["type"])
         if module["empty"]:
-            lines.append(f"- {label}: {EMPTY.get(module['type'], 'nothing here')}")
+            quiet.append(f"- {label}: {EMPTY.get(module['type'], 'nothing here')}")
             continue
-        lines += ["", f"## {label}", ""]
+        lines += [f"## {label}", ""]
         for item in module["items"]:
             flag = "**Flagged:** " if item["flagged"] else ""
             reason = f" {item['reason']}" if item["reason"] else ""
-            lines.append(f"- {flag}{item['summary']} ({item['basis']}).{reason}")
+            basis = f" ({item['basis']})" if item["basis"] else ""
+            lines.append(f"- {flag}{item['summary']}{basis}.{reason}")
             for ref in item["evidence"]:
                 lines.append(f"  - Linked: {view['records'][ref]['summary']}")
-    return "\n".join(lines) + "\n"
+        lines.append("")
+    if quiet:
+        lines += ["## Nothing new", ""] + quiet
+    return "\n".join(lines).rstrip() + "\n"

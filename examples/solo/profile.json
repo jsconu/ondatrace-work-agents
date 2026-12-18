@@ -1,0 +1,19 @@
+{
+  "id": "my-profile",
+  "identity": "me",
+  "title": "customer success manager",
+  "confirmed": false,
+  "responsibilities": [
+    { "id": "escalations", "summary": "Handle escalations from unhappy accounts", "signal": "respond_to_incoming", "source": "stated", "module_titles": { "intake_queue": "Escalations" } },
+    { "id": "renewals", "summary": "Own renewals for about forty mid-market accounts", "signal": "own_business_outcomes", "source": "stated" },
+    { "id": "forecast", "summary": "Send a weekly renewal forecast", "signal": "run_operations", "source": "inferred", "why": "You send your manager a renewal forecast every Friday" }
+  ],
+  "outcomes": ["Renew my accounts on time"],
+  "routines": [
+    { "summary": "Check the support queue for my accounts", "cadence": "daily" },
+    { "summary": "Send the renewal forecast to my manager", "cadence": "weekly" }
+  ],
+  "collaborators": [{ "who": "finance", "relationship": "i_depend_on" }],
+  "sharing": { "private_topics": ["notes about account politics"], "sources": ["support queue", "pasted notes"] },
+  "layout": { "mode": "full" }
+}

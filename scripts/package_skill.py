@@ -1,0 +1,40 @@
+"""Build the downloadable skill: python scripts/package_skill.py
+
+Writes dist/work-hub.skill, a zip with SKILL.md at work-hub/SKILL.md, the
+command line at work-hub/scripts/hub.py, and a copy of the library it needs
+under work-hub/lib. The repository stays the single source; the package is a
+build output and is not committed.
+"""
+
+from __future__ import annotations
+
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LIB_PARTS = {
+    "core": ["__init__.py", "access.py", "contracts.py", "profile.py", "views.py"],
+    "renderers": ["__init__.py", "markdown.py", "hub_markdown.py"],
+    "schemas": None,
+    "modules": None,
+}
+
+
+def build(out: Path) -> Path:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    skill = ROOT / "skills" / "work-hub"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.write(skill / "SKILL.md", "work-hub/SKILL.md")
+        zf.write(skill / "scripts" / "hub.py", "work-hub/scripts/hub.py")
+        zf.write(ROOT / "LICENSE", "work-hub/LICENSE") if (ROOT / "LICENSE").exists() else None
+        for folder, names in LIB_PARTS.items():
+            files = [ROOT / folder / n for n in names] if names else sorted((ROOT / folder).glob("*.json"))
+            for path in files:
+                zf.write(path, f"work-hub/lib/{folder}/{path.name}")
+    return out
+
+
+if __name__ == "__main__":
+    target = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist" / "work-hub.skill"
+    print(f"wrote {build(target)}")

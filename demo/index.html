@@ -2648,7 +2648,7 @@ aside{display:grid;gap:14px;align-content:start}
     const full = v.modules.filter(m => !m.empty), empty = v.modules.filter(m => m.empty);
     const label = m => m.title || D.labels[m.type] || m.type;
     let html = full.map(m => `<div class="mod"><h3>${esc(label(m))}</h3>${m.items.map(it =>
-      `<div class="item${it.flagged ? ' flag' : ''}">${it.reason ? `<div class="why">${esc(it.reason)}</div>` : ''}<div>${esc(it.summary)} <span class="basis">${esc(it.basis)}</span></div>${it.evidence.length ? `<ul class="links">${it.evidence.map(r => `<li>${esc(v.records[r].summary)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`).join('');
+      `<div class="item${it.flagged ? ' flag' : ''}">${it.reason ? `<div class="why">${esc(it.reason)}</div>` : ''}<div>${esc(it.summary)} ${it.basis ? `<span class="basis">${esc(it.basis)}</span>` : ''}</div>${it.evidence.length ? `<ul class="links">${it.evidence.map(r => `<li>${esc(v.records[r].summary)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`).join('');
     if (!full.length && !v.records_visible) html = `<div class="nothing">No shared records here. ${esc(who.name)} isn't part of this project, so the hub shows no project, no counts and no search results from it.</div>`;
     html += `<div class="empties">${empty.map(m => `<span class="empty">${esc(label(m))}: ${esc(EMPTY[m.type] || 'nothing here')}</span>`).join('')}</div>`;
     $('mods').innerHTML = html;

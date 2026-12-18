@@ -4,7 +4,7 @@ An AI workspace that understands your job and connects your work to the rest of 
 
 You tell your assistant what you're responsible for. It builds a work hub around those responsibilities. You share the commitments other teams depend on, and you see when their decisions change your work.
 
-**Status: early build.** What exists today is the Acme story written as fixtures with expected results, the shared record contracts, and the profile and hub composer behind the interview skill, and a demo page where you switch between five people as the story unfolds, all with tests. There's no packaged skill yet. The full plan is in [docs/PLAN.md](docs/PLAN.md).
+**Status: early build.** What exists today is the Acme story written as fixtures with expected results, the shared record contracts, and the profile and hub composer behind the interview skill, and a demo page where you switch between five people as the story unfolds, and a downloadable skill for one person, all with tests. The full plan is in [docs/PLAN.md](docs/PLAN.md).
 
 ## The idea in one example
 
@@ -48,9 +48,14 @@ pip install -r requirements.txt
 python -m unittest discover -s tests -t .
 python -m core.validate examples/acme
 python -m renderers.demo   # rebuilds demo/index.html
+python scripts/package_skill.py   # builds dist/work-hub.skill
 ```
 
 Open `demo/index.html` in a browser to switch between the five people and step through days 9 to 12.
+
+## Try the skill yourself
+
+Build the package with `python scripts/package_skill.py`, then add `dist/work-hub.skill` to your assistant as a skill. Paste a description of your week and ask for a work hub. It runs on its own, with no account, connector or shared folder. `examples/solo/` shows a fictional customer success manager going through it.
 
 ## What the tests check so far
 
@@ -72,6 +77,7 @@ Open `demo/index.html` in a browser to switch between the five people and step t
 - Conflicts, customer follow-ups and decision closure are derived by code. The story data holds only what people did.
 - Replaying the whole story twice changes no record and sends no new alert. Alerts reach only people who can read the record.
 - A conflict never links evidence that some of its readers can't see.
+- The packaged skill, unzipped into an empty folder, takes a fresh user from a pasted work sample to a confirmed profile and a hub. New work and finished items show up on the next refresh, and layout edits survive.
 
 ## Limits worth knowing
 
@@ -79,7 +85,7 @@ Change detection covers one pattern so far: a promise that depends on work whose
 
 ## Build order
 
-The plan lists eight issues in build order. Issues 01 to 05 are done: fixtures, contracts, the interview and profile editor, the first four hubs, and change detection with decision follow-through. Next is packaging the single-user skill.
+The plan lists eight issues in build order. Issues 01 to 06 are done: fixtures, contracts, the interview and profile editor, the first four hubs, change detection with decision follow-through, and the single-user skill. Next is a team pilot with approved sharing.
 
 ## Contributing a new occupation
 

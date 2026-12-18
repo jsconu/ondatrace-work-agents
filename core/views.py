@@ -125,10 +125,43 @@ def _highlights(module, identity, index):
     return out
 
 
-def _plain_items(module, identity, index):
+DONE = {"done", "closed", "resolved", "cancelled"}
+
+
+def _due_key(record):
+    return (record.get("due_date") or "9999-99-99", record.get("due_day", 10**6), record["id"])
+
+
+def _changed_since(record, since):
+    if since is None:
+        return False
+    if isinstance(since, str):
+        return (record.get("updated_date") or "") > since
+    return record.get("updated_day", -1) > since
+
+
+def _plain_items(module, identity, index, profile=None, since=None):
     """Ordinary contents of a module, shown below anything flagged."""
+    item_type = lambda r: r.get("data", {}).get("type")
+    open_ = lambda r: r["status"] not in DONE
     if module == "agile_board":
-        return [r for r in index.of_kind("work_item") if r["owner"] == identity]
+        return sorted((r for r in index.of_kind("work_item")
+                       if r["owner"] == identity and item_type(r) not in ("review", "request", "incident") and open_(r)), key=_due_key)
+    if module == "review_inbox":
+        return sorted((r for r in index.of_kind("work_item")
+                       if r["owner"] == identity and item_type(r) == "review" and open_(r)), key=_due_key)
+    if module == "intake_queue":
+        return sorted((r for r in index.of_kind("work_item")
+                       if r["owner"] == identity and item_type(r) in ("request", "incident") and open_(r)), key=_due_key)
+    if module == "my_next_actions":
+        return sorted((r for r in index.records if r["kind"] in ("followup", "commitment")
+                       and r["owner"] == identity and open_(r) and not r.get("data", {}).get("waiting_on")), key=_due_key)
+    if module == "waiting_on_others":
+        return sorted((r for r in index.records if r.get("data", {}).get("waiting_on") and open_(r)), key=_due_key)
+    if module == "what_changed":
+        return [r for r in index.records if _changed_since(r, since)]
+    if module == "kpi_exceptions":
+        return [r for r in index.of_kind("metric") if r["status"] in ("red", "amber")]
     if module == "roadmap":
         return index.of_kind("work_item") + index.of_kind("proposal")
     if module == "decision_log":
@@ -149,7 +182,7 @@ def _action_target(module, record, index):
     return record["id"]
 
 
-def build_view(identity: str, profile: dict, store, model: dict, registry: dict) -> dict:
+def build_view(identity: str, profile: dict, store, model: dict, registry: dict, since=None) -> dict:
     """The hub view model for one identity at one moment."""
     visible = visible_records(identity, store, model)
     index = _Index(visible)
@@ -175,22 +208,39 @@ def build_view(identity: str, profile: dict, store, model: dict, registry: dict)
             if action is None and rule and not (record["kind"] == "decision" and record["status"] != "requested"):
                 action = {"id": rule, "label": ACTION_LABELS[rule], "target": _action_target(entry["type"], record, index)}
         flagged = {record["id"] for record, _ in found}
-        for record in _plain_items(entry["type"], identity, index):
+        for record in _plain_items(entry["type"], identity, index, profile, since):
             if record["id"] in flagged:
                 continue
             flagged.add(record["id"])
+            reason = None
+            if record.get("data", {}).get("waiting_on"):
+                reason = f"Waiting on {record['data']['waiting_on']}."
+            elif record.get("due_date"):
+                reason = f"Due {record['due_date']}."
             items.append({
-                "module": entry["type"], "record": record["id"], "reason": None,
+                "module": entry["type"], "record": record["id"], "reason": reason,
                 "summary": record["summary"], "basis": record["basis"],
                 "evidence": _visible_refs(record, index),
                 "flagged": False,
             })
+        if entry["type"] == "recurring_checklist" and profile:
+            for routine in profile.get("routines", []):
+                items.append({"module": entry["type"], "record": None, "reason": routine["cadence"].replace("_", " ").capitalize() + ".",
+                              "summary": routine["summary"], "basis": None, "evidence": [], "flagged": False})
         modules.append({
             "type": entry["type"],
             "title": entry.get("title"),
             "items": items,
             "empty": not items,
         })
+    if action is None:
+        # No flagged item needs this person, so the next step is their most urgent own item.
+        for kind in ("my_next_actions", "intake_queue", "review_inbox"):
+            module = next((m for m in modules if m["type"] == kind and m["items"]), None)
+            if module:
+                first = module["items"][0]
+                action = {"id": "work_on_item", "label": first["summary"], "target": first["record"]}
+                break
     decisions_due = [
         h["record"] for h in highlights
         if h["module"] == "decisions_due" and index.by_id[h["record"]]["status"] == "requested"

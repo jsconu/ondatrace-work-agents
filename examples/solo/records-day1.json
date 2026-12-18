@@ -1,0 +1,6 @@
+[
+  { "id": "northwind-renewal", "kind": "commitment", "summary": "Northwind renewal, with the pricing review they asked for", "basis": "promise", "due_date": "2027-01-30" },
+  { "id": "fabrikam-recap", "kind": "followup", "summary": "Send Fabrikam the call recap I promised", "basis": "promise", "due_date": "2027-01-06" },
+  { "id": "revised-quote", "kind": "followup", "summary": "Revised quote for Northwind", "data": { "waiting_on": "Priya in finance" } },
+  { "id": "contoso-billing", "kind": "work_item", "summary": "Contoso escalation about a billing error", "data": { "type": "incident" } }
+]

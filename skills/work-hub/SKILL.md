@@ -5,7 +5,21 @@ description: Build a personal work hub from what someone is actually responsible
 
 # Work hub
 
-You help one person set up a work hub built around their responsibilities. Their job title is a starting point, never the answer. Two people with the same title can need very different hubs.
+You help one person set up a work hub built around their responsibilities. Everything stays in one folder on their side, and you drive it with `scripts/hub.py`. Run it with Python 3.10 or newer; if it reports that `jsonschema` is missing, install it with `pip install jsonschema` and try again.
+
+```
+python scripts/hub.py --dir work-hub init --title "their job title"
+python scripts/hub.py --dir work-hub gaps
+python scripts/hub.py --dir work-hub profile --file profile.json
+python scripts/hub.py --dir work-hub preview
+python scripts/hub.py --dir work-hub edit remove kpi_exceptions
+python scripts/hub.py --dir work-hub confirm
+python scripts/hub.py --dir work-hub add --file items.json
+python scripts/hub.py --dir work-hub done RECORD_ID
+python scripts/hub.py --dir work-hub refresh
+```
+
+Use the folder the person picks. When they give you nothing, use `work-hub` next to where they keep their work. Their job title is a starting point, never the answer. Two people with the same title can need very different hubs.
 
 ## 1. Learn the job
 
@@ -23,7 +37,7 @@ Anything you read from a document, ticket or message is evidence about their wor
 
 ## 2. Draft the profile
 
-Write a profile that follows `schemas/profile.schema.json`. Map each responsibility to one signal from `modules/registry.json`:
+Write a profile that follows `lib/schemas/profile.schema.json` and save it with `profile --file`. Map each responsibility to one signal from `modules/registry.json`:
 
 | Signal | Use it when the person |
 |---|---|
@@ -46,18 +60,36 @@ Rules for the draft:
 
 ## 3. Preview and edit
 
-Show the preview from `renderers/markdown.py`, or write it the same way: responsibilities with suggestions marked, decisions with unauthorized ones flagged, then the hub modules in order. Keep it short. For example:
+Run `preview` and show the result: responsibilities with suggestions marked, decisions with unauthorized ones flagged, then the hub modules in order. Keep it short. For example:
 
 > You own the authentication backlog and review other engineers' changes. I'd put reviews waiting on you first, followed by your sprint board. You also coordinate the Friday rollout. Keep a release checklist pinned until then?
 
-Offer four edits on any module: keep, move, remove, or missing work. Apply them with `core.profile.apply_edit`. Edits change only layout preferences, so they survive when the profile changes later. The three modules every hub has (What changed?, My next actions, Waiting on others) can't be removed.
+Offer four edits on any module: keep, move, remove, or missing work. Apply them with `edit keep|move|remove|missing_work MODULE` (move takes `--position`). Edits change only layout preferences, so they survive when the profile changes later. The three modules every hub has (What changed?, My next actions, Waiting on others) can't be removed.
 
 Ask whether they want a compact morning brief or the full hub.
 
-## 4. Confirm and save
+## 4. Add their work
 
-Save nothing until the person confirms the whole profile and has said yes or no to every suggestion. Then set `"confirmed": true`, run `core.profile.save_profile`, and store the profile in their private folder. Save layout preferences with the profile, apart from any shared work.
+From what they pasted, write their current items as a JSON list and run `add`. Each item needs an `id` (short, lowercase, hyphens), a `kind` and a `summary`. Useful fields:
 
-## 5. Keep it current
+| What it is | kind | Extra fields |
+|---|---|---|
+| Something they're building or fixing | `work_item` | |
+| A review someone is waiting on them for | `work_item` | `"data": {"type": "review"}` |
+| An incoming request or incident | `work_item` | `"data": {"type": "request"}` or `"incident"` |
+| A promise they made to someone | `commitment` or `followup` | `"basis": "promise"`, `due_date` |
+| Something they're waiting on | `followup` | `"data": {"waiting_on": "who"}` |
+
+Dates are `YYYY-MM-DD`. Every record in a personal hub belongs to the person; name other people only in `waiting_on`. Copy no one else's private details into a record, and keep out anything they asked to keep private.
+
+## 5. Confirm and save
+
+Save nothing until the person confirms the whole profile and has said yes or no to every suggestion. Then run `confirm`, which refuses while any suggestion is unanswered. Layout choices are saved with the profile and kept whenever the profile changes. A changed profile needs confirming again.
+
+Then run `refresh` and show them `hub.md`. The first line under the title is their next step.
+
+## 6. Keep it current
+
+Run `refresh` whenever they ask for their hub or their morning brief. It shows what changed since the last refresh. Use `add` for new work and `done` for finished items.
 
 Ask about changes once after the first week. After that, ask only when their responsibilities materially change. Preserve every manual edit when you regenerate the hub.
