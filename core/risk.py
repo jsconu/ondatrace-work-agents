@@ -27,6 +27,13 @@ def describe(value) -> str:
     return f"day {value}" if isinstance(value, int) else str(value)
 
 
+def finish_phrase(when, confirmed: bool) -> str:
+    """How to say when work lands: 'Sprint ends day 22', 'Planned to finish 2027-02-20', 'Confirmed for day 18'."""
+    if confirmed:
+        return f"Confirmed for {describe(when)}"
+    return f"Sprint ends {describe(when)}" if isinstance(when, int) else f"Planned to finish {describe(when)}"
+
+
 def delivery(work: dict, forecast, like):
     """(when the work lands, confirmed?) in the same unit as `like`, or (None, confirmed)."""
     confirmed = forecast is not None and forecast["status"] == "confirmed"

@@ -145,3 +145,36 @@ class Writes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SecondReviewRound(unittest.TestCase):
+    def test_the_shared_pipeline_refuses_stale_writes_and_ignores_repeats(self):
+        from core.pipeline import apply
+        s = store()
+        done = dict(s["work-portal"], status="done")
+        s, created, _ = apply(s, [(done, 1)], 10, MODEL, detection=False)
+        self.assertEqual(s["work-portal"]["version"], 2)
+        s, _, _ = apply(s, [(done, 2)], 10, MODEL, detection=False)
+        self.assertEqual(s["work-portal"]["version"], 2, "an identical write on the current version changes nothing")
+        with self.assertRaises(ContractError):
+            apply(s, [(done, 1)], 10, MODEL, detection=False)
+
+    def test_follow_ups_named_the_old_way_are_adopted_not_duplicated(self):
+        legacy = rec("followup-decision-d", "followup", "account-owner-2", "Old-style follow-up", basis="decision",
+                     status="open", depends_on=["decision-d"])
+        out, _ = detect(store(extra=[decision(), legacy]), 11, MODEL)
+        self.assertNotIn("followup-decision-d-commitment-a", out)
+        self.assertEqual(out["followup-decision-d"]["status"], "open")
+
+    def test_only_the_publisher_lists_pending_proposals(self):
+        from core.workspace import MemoryTeam
+        team = MemoryTeam("launch-org", ["eng-1", "proj-1"], publisher="proj-1")
+        self.assertEqual(team.pending("proj-1"), [])
+        with self.assertRaisesRegex(ContractError, "only proj-1 reviews"):
+            team.pending("eng-1")
+
+    def test_finish_wording_lives_in_one_place(self):
+        from core.risk import finish_phrase
+        self.assertEqual(finish_phrase(22, False), "Sprint ends day 22")
+        self.assertEqual(finish_phrase("2027-02-20", False), "Planned to finish 2027-02-20")
+        self.assertEqual(finish_phrase(18, True), "Confirmed for day 18")

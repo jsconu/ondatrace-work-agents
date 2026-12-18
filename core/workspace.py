@@ -21,7 +21,7 @@ from pathlib import Path
 
 from .access import build_model
 from .contracts import ContractError, validate_record, write_record
-from .detect import detect
+from .pipeline import apply
 from .sharing import TeamFolder, approve, preview, propose
 from .views import build_view
 
@@ -128,7 +128,9 @@ class TeamFolderSource:
         target.write_text(json.dumps(proposal, indent=2) + "\n")
         return target
 
-    def pending(self):
+    def pending(self, who=None):
+        if who is not None and who != self.publisher:
+            raise ContractError(f"only {self.publisher} reviews proposals for {self.group}")
         base = self.root / self.group / "proposals"
         found = sorted(base.glob("*/*.json")) if base.exists() else []
         return [p for p in found if not json.loads(p.read_text()).get("approved_by")]
@@ -165,7 +167,9 @@ class MemoryTeam:
         self.proposals.append(copy.deepcopy(proposal))
         return len(self.proposals) - 1
 
-    def pending(self):
+    def pending(self, who=None):
+        if who is not None and who != self.publisher:
+            raise ContractError(f"only {self.publisher} reviews proposals for {self.group}")
         return [i for i, p in enumerate(self.proposals) if not p.get("approved_by")]
 
     def load(self, handle):
@@ -257,7 +261,7 @@ class Workspace:
         state = self.personal.state()
         since = state.get("last_refresh")
         store, model, notes = self.combined()
-        store, alerts = detect(store, 0, model, today=today)
+        store, _, alerts = apply(store, [], 0, model, today=today)
         view = build_view(me, profile, store, model, self.registry, since=since)
         notes += self._unshared_promises(store, me)
         text = render(view, profile["title"])

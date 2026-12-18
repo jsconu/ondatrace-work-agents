@@ -23,7 +23,7 @@ import json
 from pathlib import Path
 
 from .access import audience_members, can_read, covers
-from .contracts import ContractError, validate_record
+from .contracts import ContractError, next_version, validate_record
 
 REF_FIELDS = ("evidence", "depends_on", "about", "supports")
 
@@ -143,9 +143,9 @@ class TeamFolder:
         if approved["group"] != self.group:
             raise ContractError(f"this proposal is for {approved['group']}, not {self.group}")
         record = dict(approved["record"])
-        record["version"] = 1 if base_version is None else base_version + 1
-        if base_version is not None:
-            record["supersedes"] = f"{record['id']}@{base_version}"
+        record["version"], supersedes = next_version(record["id"], base_version)
+        if supersedes:
+            record["supersedes"] = supersedes
         validate_record(record, self.model)
         owner = approved["proposed_by"]
         target = self.path / "contributions" / owner / f"{record['id']}@{record['version']}.json"

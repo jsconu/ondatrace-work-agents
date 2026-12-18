@@ -181,7 +181,9 @@ def cmd_share(args, folder: Path) -> str:
 
 
 def cmd_pending(args, folder: Path) -> str:
-    return "\n".join(str(p) for p in TeamFolderSource(args.team, args.group).pending()) or "Nothing waiting."
+    profile, _ = _load(folder)
+    team = TeamFolderSource(args.team, args.group)
+    return "\n".join(str(p) for p in team.pending(profile["identity"])) or "Nothing waiting."
 
 
 def cmd_approve(args, folder: Path) -> str:

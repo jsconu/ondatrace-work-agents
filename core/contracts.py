@@ -128,6 +128,13 @@ def commit_record(store: dict, record: dict, expected_version, model: dict) -> d
 VERSION_FIELDS = ("version", "supersedes")
 
 
+def next_version(record_id: str, current_version):
+    """(new version, supersedes reference) for a write on top of current_version."""
+    if current_version is None:
+        return 1, None
+    return current_version + 1, f"{record_id}@{current_version}"
+
+
 def write_record(store: dict, draft: dict, model: dict, base_version="current", stamp=None):
     """Write a record, working out its version. Returns (store, written record or None).
 
@@ -135,23 +142,26 @@ def write_record(store: dict, draft: dict, model: dict, base_version="current", 
       the `stamp` fields) is a no-op and returns None.
     - base_version is the version the caller last saw. "current" means "on top
       of whatever is stored", for writers that just read the store, such as
-      detection. Anything else is checked, so a stale write is refused.
+      detection. Anything else is checked first, so a stale write is refused
+      even when its content happens to match.
     - stamp: fields to set on a real write only, such as updated_day.
     """
     stamp = stamp or {}
     current = store.get(draft["id"])
     record = {k: v for k, v in draft.items() if k not in VERSION_FIELDS}
+    expected = None if current is None else current["version"]
+    # A writer working from an old version is refused even if it happens to match,
+    # because it decided without seeing what changed.
+    if base_version != "current" and base_version != expected:
+        raise StaleWriteError(f"{draft['id']} is at version {expected}, write expected {base_version}")
     if current is not None:
         ignore = set(VERSION_FIELDS) | set(stamp)
         if {k: v for k, v in current.items() if k not in ignore} == {k: v for k, v in record.items() if k not in ignore}:
             return store, None
-    expected = None if current is None else current["version"]
-    if base_version != "current" and base_version != expected:
-        raise StaleWriteError(f"{draft['id']} is at version {expected}, write expected {base_version}")
     record.update(stamp)
-    record["version"] = 1 if current is None else current["version"] + 1
-    if current is not None:
-        record["supersedes"] = f"{draft['id']}@{current['version']}"
+    record["version"], supersedes = next_version(draft["id"], expected)
+    if supersedes:
+        record["supersedes"] = supersedes
     store = commit_record(store, record, expected, model)
     return store, record
 

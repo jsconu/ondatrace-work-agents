@@ -26,7 +26,7 @@ from .access import can_read, covers
 from .contracts import write_record
 from .detectors import ALL, run as run_detectors
 from .graph import shared_subset
-from .risk import blockers, deadline, describe
+from .risk import blockers, deadline, describe, finish_phrase
 
 
 def _of_kind(store, kind):
@@ -64,14 +64,11 @@ def _conflict_draft(shared, commitment):
     if worst["confirmed"]:
         summary = f"Commitment due {describe(due)} will not hold as promised. Engineering confirms {describe(worst['delivery'])}"
         question = f"Does the customer need full scope by {describe(due)}, or would a smaller first release work?"
-    elif isinstance(due, int):
-        summary = (f"Commitment due {describe(due)} may not hold. Its dependency sits in a sprint "
-                   f"ending {describe(worst['delivery'])} with no confirmed date")
-        question = (f"Has engineering confirmed an earliest feasible date, and does the customer "
-                    f"need full scope by {describe(due)}?")
     else:
-        summary = (f"Commitment due {describe(due)} may not hold. Its dependency is planned to finish "
-                   f"{describe(worst['delivery'])} with no confirmed date")
+        phrase = finish_phrase(worst["delivery"], False)
+        where = f"sits in a sprint ending {describe(worst['delivery'])}" if phrase.startswith("Sprint") \
+            else f"is planned to finish {describe(worst['delivery'])}"
+        summary = f"Commitment due {describe(due)} may not hold. Its dependency {where} with no confirmed date"
         question = (f"Has engineering confirmed an earliest feasible date, and does the customer "
                     f"need full scope by {describe(due)}?")
     if len(found) > 1:
@@ -179,6 +176,10 @@ def _follow_through(w):
                        and can_read(w.store[c]["owner"], decision, w.model)]
         for commitment in commitments:
             followup_id = f"followup-{decision['id']}-{commitment['id']}"
+            legacy = w.store.get(f"followup-{decision['id']}")
+            if len(commitments) == 1 and legacy is not None and followup_id not in w.store \
+                    and decision["id"] in legacy.get("depends_on", []):
+                followup_id = legacy["id"]  # created before follow-ups were named per commitment
             if decision["status"] == "awaiting_customer_confirmation" and followup_id not in w.store:
                 w.write({
                     "id": followup_id,

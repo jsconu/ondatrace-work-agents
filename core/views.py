@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from .access import visible_records
 from .graph import APPROVED_DECISION, approved_proposals, depends_closure, latest_forecast, reachable
-from .risk import deadline, describe
+from .risk import deadline, describe, finish_phrase
 from .profile import active_responsibilities, compose
 
 # (module, record kind) -> action id. The first flagged item in hub order that
@@ -136,12 +136,7 @@ def _highlights(module, identity, index):
                 work = index.by_id.get(detail["work"])
                 if work is None or work["owner"] != identity or due is None:
                     continue
-                if detail["confirmed"]:
-                    lead = f"Confirmed for {describe(detail['delivery'])}."
-                elif isinstance(detail["delivery"], int):
-                    lead = f"Sprint ends {describe(detail['delivery'])}."
-                else:
-                    lead = f"Planned to finish {describe(detail['delivery'])}."
+                lead = finish_phrase(detail["delivery"], detail["confirmed"]) + "."
                 out.append((work, f"{lead} A commitment due {describe(due)} depends on it."))
         # A promise owner outside my team may have opted in to telling me.
         flagged = {record["id"] for record, _ in out}

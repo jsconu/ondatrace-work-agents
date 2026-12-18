@@ -25,8 +25,8 @@ import copy
 import secrets
 
 from .access import build_model, can_read, counts, search, visible_records
-from .contracts import ContractError, commit_record, validate_record
-from .detect import detect
+from .contracts import ContractError, validate_record
+from .pipeline import apply
 from .views import build_view
 
 OPERATOR = "__operator__"
@@ -169,13 +169,13 @@ class Service:
             self._metrics["denied"] += 1
             raise AuthError("you can't write into an audience you're not part of")
         try:
-            t["store"] = commit_record(t["store"], copy.deepcopy(record), expected_version, t["model"])
+            day = max(t["day"], record.get("updated_day", t["day"]))
+            t["store"], _, new_alerts = apply(t["store"], [(copy.deepcopy(record), expected_version)], day, t["model"])
         except ContractError:
             self._metrics["write_conflicts"] += 1
             raise
         self._metrics["writes"] += 1
-        t["day"] = max(t["day"], record.get("updated_day", t["day"]))
-        t["store"], new_alerts = detect(t["store"], t["day"], t["model"])
+        t["day"] = day
         t["alerts"].extend(new_alerts)
         t["cache"].clear()
         return copy.deepcopy(t["store"][record["id"]])

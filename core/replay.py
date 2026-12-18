@@ -6,8 +6,7 @@ same source revision twice creates no new records and no new alerts.
 
 from __future__ import annotations
 
-from .contracts import commit_record
-from .detect import detect
+from .pipeline import apply
 
 
 def replay(baseline_records: list, events: list, model: dict, through_event=None, detection=True):
@@ -23,15 +22,11 @@ def replay(baseline_records: list, events: list, model: dict, through_event=None
         if event.get("dedupe_key") in seen:
             log.append({"event": event["id"], "applied": False, "created": 0, "alerts": []})
         else:
-            before = set(store)
-            for upsert in event["upserts"]:
-                store = commit_record(store, upsert["record"], upsert["expected_version"], model)
-            alerts = []
-            if detection:
-                store, alerts = detect(store, event["day"], model)
+            writes = [(u["record"], u["expected_version"]) for u in event["upserts"]]
+            store, created, alerts = apply(store, writes, event["day"], model, detection=detection)
             if event.get("dedupe_key"):
                 seen.add(event["dedupe_key"])
-            log.append({"event": event["id"], "applied": True, "created": len(set(store) - before), "alerts": alerts})
+            log.append({"event": event["id"], "applied": True, "created": len(created), "alerts": alerts})
         if event["id"] == through_event:
             break
     return store, log
