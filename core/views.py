@@ -53,6 +53,7 @@ class _Index:
         self.identity = identity
         self.scope = set()
         self.module_scopes = {}
+        self.spans = {name: spec.get("spans_responsibilities", False) for name, spec in registry["modules"].items()}
         for resp in active_responsibilities(profile):
             scope = set(resp.get("scope", []))
             self.scope.update(scope)
@@ -77,11 +78,19 @@ class _Index:
             self._assign[record_id] = reachable(self.by_id, record_id, ("supports", "about"))
         return self._assign[record_id]
 
-    def in_scope(self, record, module):
+    def in_scope(self, record, module, flag=True):
+        """Is this record this person's business in this module?
+
+        flag=False asks only whether to list it: a person's own records are
+        always listed. Flags and next steps (flag=True) follow the scope of the
+        responsibility that selected the module.
+        """
+        if not flag and record["owner"] == self.identity:
+            return True
         # A dependency can affect another team without transferring ownership
         # of that team's release. Use the module's own assignment links first.
         # Unscoped modules fall back to personal work. The change feed spans roles.
-        if module not in ("what_changed", "waiting_on_others") and self.scope:
+        if not self.spans.get(module) and self.scope:
             scope = self.module_scopes.get(module, set())
             if not scope:
                 return record["owner"] == self.identity
@@ -247,19 +256,19 @@ def _plain_items(module, identity, index, since=None):
         return own + found
     if module == "waiting_on_others":
         return sorted((r for r in index.records if r.get("data", {}).get("waiting_on")
-                       and open_(r) and index.in_scope(r, module)), key=_due_key)
+                       and open_(r) and index.in_scope(r, module, flag=False)), key=_due_key)
     if module == "what_changed":
-        return [r for r in index.records if _changed_since(r, since) and index.in_scope(r, module)]
+        return [r for r in index.records if _changed_since(r, since) and index.in_scope(r, module, flag=False)]
     if module == "kpi_exceptions":
-        return [r for r in index.of_kind("metric") if r["status"] in ("red", "amber") and index.in_scope(r, module)]
+        return [r for r in index.of_kind("metric") if r["status"] in ("red", "amber") and index.in_scope(r, module, flag=False)]
     if module == "roadmap":
-        return [r for r in index.of_kind("work_item") + index.of_kind("proposal") if index.in_scope(r, module)]
+        return [r for r in index.of_kind("work_item") + index.of_kind("proposal") if index.in_scope(r, module, flag=False)]
     if module == "decision_log":
-        return [r for r in index.of_kind("decision") if index.in_scope(r, module)]
+        return [r for r in index.of_kind("decision") if index.in_scope(r, module, flag=False)]
     if module == "dependency_map":
         findings = [r for r in index.records if r.get("data", {}).get("pattern") and r["status"] == "open"
-                    and r["owner"] != identity and index.in_scope(r, module)]
-        return [r for r in index.of_kind("commitment") if r.get("depends_on") and index.in_scope(r, module)] + findings
+                    and r["owner"] != identity and index.in_scope(r, module, flag=False)]
+        return [r for r in index.of_kind("commitment") if r.get("depends_on") and index.in_scope(r, module, flag=False)] + findings
     if module == "decisions_due":
         return [r for r in index.of_kind("decision") if r["owner"] == identity and r["status"] == "requested"]
     return []

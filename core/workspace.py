@@ -21,6 +21,8 @@ from pathlib import Path
 
 from .access import build_model
 from .contracts import ContractError, validate_record, write_record
+from .entity_resolution import suggest_matches
+from .organization import Organization
 from .pipeline import apply
 from .sharing import TeamFolder, approve, preview, propose
 from .views import build_view
@@ -107,6 +109,8 @@ class TeamFolderSource:
             raise ContractError(f"{self.root / group} has no members.json. The publisher runs team-init first.")
         doc = json.loads(doc_path.read_text())
         self.members, self.publisher = list(doc["members"]), doc["publisher"]
+        org_path = self.root / group / "organization.json"
+        self.organization = json.loads(org_path.read_text()) if org_path.exists() else None
 
     @classmethod
     def from_proposal_path(cls, path):
@@ -153,8 +157,9 @@ class TeamFolderSource:
 class MemoryTeam:
     """A team in memory, with the same rules: approval first, versions checked."""
 
-    def __init__(self, group, members, publisher):
+    def __init__(self, group, members, publisher, organization=None):
         self.group, self.members, self.publisher = group, list(members), publisher
+        self.organization = organization
         self.records, self.proposals, self._conflicts = {}, [], []
 
     def read(self, who, model):
@@ -238,17 +243,37 @@ class Workspace:
         me = self.personal.profile()["identity"]
         model = self.model()
         store = self.personal.records()
+        origin = {rid: "yours" for rid in store}
         notes = []
         for team in self.teams:
             for record in team.read(me, model):
                 if record["id"] in store:
-                    notes.append(f"A record from {team.group} is hidden because one of yours is also named "
-                                 f"{record['id']}. Rename yours to see both.")
+                    clash = "one of yours" if origin[record["id"]] == "yours" else f"a record from {origin[record['id']]}"
+                    notes.append(f"A record from {team.group} is hidden because {clash} is also named "
+                                 f"{record['id']}.")
                     continue
                 store[record["id"]] = record
+                origin[record["id"]] = team.group
             if team.publisher == me:
                 notes += [c["question"] for c in team.conflicts(me, model)]
         return store, model, notes
+
+    def organization(self, model):
+        """The organization the publishers of my teams provided, if any.
+
+        Relationships from every joined team are combined. Each team's file is
+        written only by its publisher; relationships still pass the same checks
+        (known people, valid audience, verified before granting anything).
+        """
+        docs = [t.organization for t in self.teams if getattr(t, "organization", None)]
+        if not docs:
+            return None
+        relationships = [r for d in docs for r in d.get("relationships", [])
+                         if r["from"] in model["identities"] and r.get("audience") in model["groups"]]
+        thresholds = [d["escalation_threshold"] for d in docs if d.get("escalation_threshold") is not None]
+        status = {k: v for d in docs for k, v in d.get("people_status", {}).items()}
+        return Organization(relationships, model, people_status=status,
+                            escalation_threshold=min(thresholds) if thresholds else None)
 
     # The hub ---------------------------------------------------------------
 
@@ -261,9 +286,10 @@ class Workspace:
         state = self.personal.state()
         since = state.get("last_refresh")
         store, model, notes = self.combined()
-        store, _, alerts = apply(store, [], 0, model, today=today)
+        store, _, alerts = apply(store, [], 0, model, today=today, org=self.organization(model))
         view = build_view(me, profile, store, model, self.registry, since=since)
         notes += self._unshared_promises(store, me)
+        notes += self._possible_duplicates(view, store, me)
         text = render(view, profile["title"])
         if notes:
             text += "\n## Needs your attention\n\n" + "\n".join(f"- {n}" for n in notes) + "\n"
@@ -271,6 +297,21 @@ class Workspace:
         self.personal.save_hub(text)
         self.personal.save_state(dict(state, last_refresh=today))
         return text, view, [a for a in alerts if a["to"] == me]
+
+    @staticmethod
+    def _possible_duplicates(view, store, me, limit=3):
+        """Records I can see that may be the same as one of mine. Suggestions only."""
+        visible = [store[rid] for rid in view["records"] if rid in store]
+        notes = []
+        for match in suggest_matches(visible, kinds=("work_item", "initiative", "commitment")):
+            a, b = store[match["a"]], store[match["b"]]
+            if me not in (a["owner"], b["owner"]):
+                continue
+            notes.append(f"{a['id']} and {b['id']} may be the same thing (both mention {', '.join(match['shared'])}). "
+                         f"Link them if so, or mark them as different.")
+            if len(notes) == limit:
+                break
+        return notes
 
     @staticmethod
     def _unshared_promises(store, me):

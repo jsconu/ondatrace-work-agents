@@ -101,6 +101,8 @@ python scripts/hub.py --dir work-hub join --team SHARED_PATH --group launch
 
 To share one of their records, write a short summary with them and run `share`. Show them the preview word for word: it names everyone who will see it and every structured field that travels with it. Use `--omit KEY` for anything they want held back. The publisher reviews with `pending` and approves with `approve`. Nothing is shared before that.
 
+If the publisher puts an `organization.json` in the group folder (reporting lines, who approves what up to which amount, and who contributes to which objective, in the format described in `core/organization.py`), `refresh` uses it to tell contributors, escalate large problems to a verified approver, and reassign work whose owner left. `refresh` also suggests records that may be the same thing under different names; only the person decides whether to link them.
+
 After that, `refresh` merges approved team records into their hub and flags any promise of theirs that depends on shared work landing too late. Never share on someone's behalf without their yes, and never share anything they listed as private.
 
 ## 7. Keep it current

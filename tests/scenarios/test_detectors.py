@@ -49,7 +49,8 @@ class Patterns(unittest.TestCase):
         s, _ = run([a, b])
         [f] = findings(s, "decision-contradiction")
         self.assertEqual(f["kind"], "conflict")
-        self.assertIn("included versus excluded", f["summary"])
+        self.assertIn("excluded versus included", f["summary"])
+        self.assertEqual(sorted(f["about"]), ["decision-x", "decision-y"])
 
     def test_scope_discrepancy(self):
         records = store()
@@ -114,9 +115,11 @@ class Patterns(unittest.TestCase):
         self.assertEqual(f["owner"], "prod-2")
 
     def test_precedent(self):
-        old = rec("conflict-old", "conflict", "account-owner-2", "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 20 with no confirmed date",
-                  basis="inference", status="resolved", data={"question": "?"})
-        s, _ = run([old])
+        past_promise = rec("commitment-old", "commitment", "account-owner-2", "Portal sign-in for customer Z by day 30",
+                           basis="promise", status="fulfilled", due_day=30)
+        old = rec("conflict-old", "conflict", "account-owner-2", "Commitment due day 30 may not hold",
+                  basis="inference", status="resolved", about=["commitment-old"], data={"question": "?"})
+        s, _ = run([past_promise, old])
         [f] = findings(s, "precedent")
         self.assertEqual(f["data"]["past"], "conflict-old")
 

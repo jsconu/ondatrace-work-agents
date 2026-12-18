@@ -3,13 +3,15 @@
 Each detector is a plain function: detector(ctx) -> list of Finding. The
 framework handles everything detectors must never get wrong:
 
-- Audience. A finding is shown only to people who can read every record it
-  is based on. The framework picks the narrowest input audience that every
-  other input covers, and drops the finding if there is none. Detectors never
-  choose an audience themselves.
+- Audience. Detectors run once per audience over only what that audience can
+  see, so a finding can't be shaped by a record some of its readers can't
+  read, even indirectly. A finding goes to the widest audience that produces
+  it. Detectors never choose an audience themselves.
 - Idempotence. Findings are written through write_record, so an unchanged
   finding writes nothing and alerts nobody.
-- Resolution. A finding a detector stops producing is marked resolved.
+- Resolution. A finding a detector stops producing is marked resolved. Only
+  records this framework wrote (data.derived_by and a matching id) are ever
+  touched, so imported content can't steer it.
 - Routing. act and inform lists go through the organization when one is
   given, and every alert is checked against the reader's access.
 
@@ -22,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..access import audience_members, covers
+from ..graph import shared_subset
 
 
 @dataclass
@@ -59,32 +62,60 @@ def audience_for(records, model):
     return None
 
 
+def _audiences(store, model):
+    """Every audience present, widest first, so a finding lands with the most people who may see it."""
+    found = {r["audience"] for r in store.values() if audience_members(r["audience"], model) is not None}
+    return sorted(found, key=lambda a: (-len(audience_members(a, model)), a))
+
+
+def is_finding(record, patterns):
+    """Only records this framework wrote: a known pattern, the marker, and a matching id."""
+    data = record.get("data", {})
+    return data.get("derived_by") == "detectors" and data.get("pattern") in patterns \
+        and record["id"].startswith(f"{data['pattern']}-")
+
+
 def run(writer, detectors):
-    """Run detectors against the writer's store and write their findings."""
-    ctx = Context(writer.store, writer.model, writer.day, writer.org)
+    """Run detectors once per audience and write their findings.
+
+    Each pass sees only shared_subset(store, audience), so nothing a reader
+    can't see shapes what they're shown, including through records that are
+    never listed as inputs. A finding produced for several audiences goes to
+    the widest one. Adding a private record therefore never narrows or
+    rewrites a finding others already see.
+    """
+    patterns = {d.pattern for d in detectors if getattr(d, "pattern", None)}
+    store = {rid: r for rid, r in writer.store.items() if not is_finding(r, patterns)}
     produced = {}
-    for detector in detectors:
-        for finding in detector(ctx):
-            inputs = [ctx.store[i] for i in finding.inputs if i in ctx.store]
-            audience = audience_for(inputs, ctx.model) if len(inputs) == len(finding.inputs) else None
-            if audience is None or finding.id in produced:
-                continue
-            produced[finding.id] = finding
-            writer.write({
-                "id": finding.id,
-                "kind": finding.kind,
-                "summary": finding.summary,
-                "basis": "inference",
-                "owner": finding.owner,
-                "audience": audience,
-                "status": "open",
-                "about": sorted(set(finding.inputs)),
-                "data": {"pattern": finding.pattern, **finding.data},
-            }, finding.act, finding.inform)
-    patterns = {getattr(d, "pattern", None) for d in detectors}
+    for audience in _audiences(store, writer.model):
+        ctx = Context(shared_subset(store, audience, writer.model), writer.model, writer.day, writer.org)
+        for detector in detectors:
+            for finding in detector(ctx):
+                if finding.id in produced:
+                    continue
+                inputs = [ctx.store[i] for i in finding.inputs if i in ctx.store]
+                if len(inputs) != len(finding.inputs) or not all(covers(audience, r["audience"], writer.model) for r in inputs):
+                    continue
+                produced[finding.id] = (finding, audience)
+    for finding_id, (finding, audience) in sorted(produced.items()):
+        members = audience_members(audience, writer.model) or set()
+        data = {"pattern": finding.pattern, "derived_by": "detectors", **finding.data}
+        unreachable = sorted({p for p in finding.act if p not in members})
+        if unreachable:
+            data["unreachable"] = unreachable  # should act but can't read this; its readers need to know
+        writer.write({
+            "id": finding_id,
+            "kind": finding.kind,
+            "summary": finding.summary,
+            "basis": "inference",
+            "owner": finding.owner if finding.owner in members else sorted(members)[0],
+            "audience": audience,
+            "status": "open",
+            "about": sorted(set(finding.inputs)),
+            "data": data,
+        }, finding.act, finding.inform)
     for record in list(writer.store.values()):
-        data = record.get("data", {})
-        if data.get("pattern") in patterns and record["id"] not in produced and record["status"] == "open":
+        if is_finding(record, patterns) and record["id"] not in produced and record["status"] == "open":
             writer.write(dict(record, status="resolved"), inform=[record["owner"]])
 
 

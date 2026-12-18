@@ -125,7 +125,7 @@ class Scale(unittest.TestCase):
         out, _ = detect(delayed(), 10, MODEL, org=ORG)
         for pid, profile in PROFILES.items():
             build_view(pid, profile, out, MODEL, REGISTRY)
-        self.assertLess(time.perf_counter() - start, 5.0)
+        self.assertLess(time.perf_counter() - start, 1.0)
 
 
 class Propagation(unittest.TestCase):
@@ -169,6 +169,15 @@ class Propagation(unittest.TestCase):
         self.assertEqual(deal["portal-pm"], "inform")
         self.assertEqual(deal["vp-eng"], "act", "a 900,000 deal is above the escalation threshold")
         self.assertNotIn("vp-eng", self.roles("conflict-promise-portal"), "a 400,000 promise is below it")
+
+    def test_owners_in_the_middle_of_the_chain_are_informed(self):
+        promise = self.roles("conflict-promise-portal")
+        self.assertEqual(promise["portal-eng-1"], "inform", "owns the feature in between")
+        self.assertEqual(promise["portal-consultant"], "inform", "owns the rollout in between")
+
+    def test_someone_who_should_act_but_cannot_read_a_finding_is_named_on_it(self):
+        exposure = self.out["financial-exposure-infra-auth"]
+        self.assertEqual(exposure["data"]["unreachable"], ["platform-eng"])
 
     def test_financial_exposure_adds_up_what_one_delay_threatens(self):
         exposure = self.out["financial-exposure-infra-auth"]

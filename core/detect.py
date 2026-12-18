@@ -25,7 +25,7 @@ from __future__ import annotations
 from .access import can_read, covers
 from .contracts import write_record
 from .detectors import ALL, run as run_detectors
-from .graph import shared_subset
+from .graph import depends_closure, shared_subset
 from .risk import blockers, deadline, describe, finish_phrase
 
 
@@ -44,15 +44,18 @@ class _Writer:
         self.store, record = write_record(self.store, draft, self.model, stamp=self.stamp)
         if record is None:
             return
+        capacities = {}
         if self.org is not None:
-            act, inform = self.org.route(act, inform, record, self.store, self.day)
+            act, inform, capacities = self.org.route(act, inform, record, self.store, self.day)
         roles = {who: "inform" for who in inform}
         roles.update({who: "act" for who in act})
         for who in sorted(roles):
             if can_read(who, record, self.model):
-                self.alerts.append({"to": who, "record": record["id"], "version": record["version"],
-                                    "status": record["status"], "role": roles[who],
-                                    "day": self.stamp["updated_day"]})
+                alert = {"to": who, "record": record["id"], "version": record["version"],
+                         "status": record["status"], "role": roles[who], "day": self.stamp["updated_day"]}
+                if who in capacities:
+                    alert["capacity"] = capacities[who]
+                self.alerts.append(alert)
 
 
 def _conflict_draft(shared, commitment):
@@ -92,7 +95,8 @@ def _conflict_draft(shared, commitment):
         },
     }
     act = [commitment["owner"]] + [b["work"]["owner"] for b in found]
-    inform = [b["forecast"]["owner"] for b in found if b["forecast"]]
+    chain = [shared[i]["owner"] for i in depends_closure(shared, commitment["id"]) if i in shared]
+    inform = [b["forecast"]["owner"] for b in found if b["forecast"]] + chain
     return draft, act, inform
 
 
@@ -122,7 +126,7 @@ def _upstream_notices(w, commitment, draft, notices):
         if can_read(work["owner"], {"audience": readers}, w.model):
             continue
         unreachable.append(work["owner"])
-        if not commitment.get("data", {}).get("share_with_upstream"):
+        if commitment.get("data", {}).get("share_with_upstream") is not True:
             continue
         due = draft["data"]["deadline"]
         notice_id = f"notice-{commitment['id']}-{work['id']}"

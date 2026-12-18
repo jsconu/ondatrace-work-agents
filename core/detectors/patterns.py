@@ -16,7 +16,7 @@ from __future__ import annotations
 from itertools import combinations
 
 from ..entity_resolution import similarity
-from ..graph import depends_closure
+from ..graph import depends_closure, reachable
 from . import Finding, pattern
 
 OPEN = {"open", "active", "in_sprint", "planned", "blocked", "waiting", "requested", "proposed", "backlog"}
@@ -26,10 +26,6 @@ DECIDED = {"approved", "awaiting_customer_confirmation", "closed"}
 def _of(store, kind, statuses=None):
     return sorted((r for r in store.values() if r["kind"] == kind and (statuses is None or r["status"] in statuses)),
                   key=lambda r: r["id"])
-
-
-def _overlap(a, b):
-    return a["data"]["start_day"] <= b["data"]["end_day"] and b["data"]["start_day"] <= a["data"]["end_day"]
 
 
 @pattern("resource-contention")
@@ -45,13 +41,19 @@ def resource_contention(ctx):
             by_resource.setdefault(d["resource"], []).append(work)
     out = []
     for resource, items in sorted(by_resource.items()):
-        clash = sorted({w["id"] for a, b in combinations(items, 2) if _overlap(a, b) for w in (a, b)})
-        total = sum(ctx.store[w]["data"].get("allocation", 100) for w in clash)
+        # Find the busiest single day: only work active on that same day adds up.
+        peak, clash = 0, []
+        for day in sorted({w["data"]["start_day"] for w in items}):
+            active = [w for w in items if w["data"]["start_day"] <= day <= w["data"]["end_day"]]
+            load = sum(w["data"].get("allocation", 100) for w in active)
+            if load > peak:
+                peak, clash = load, sorted(w["id"] for w in active)
+        total = peak
         if len(clash) >= 2 and total > 100:
             owners = sorted({ctx.store[w]["owner"] for w in clash})
             out.append(Finding(
                 "resource-contention", resource, "risk",
-                f"{resource} is needed by {len(clash)} pieces of work at once ({total}% in total)",
+                f"{resource} is needed by {len(clash)} pieces of work at once ({total}% at the busiest point)",
                 owners[0], clash, act=owners, inform=[resource] if resource in ctx.model["identities"] else [],
                 data={"resource": resource, "total_allocation": total, "work": clash}))
     return out
@@ -59,18 +61,29 @@ def resource_contention(ctx):
 
 @pattern("decision-contradiction")
 def decision_contradiction(ctx):
-    """Two approved decisions set the same thing in different directions (data.sets)."""
-    out = []
+    """Approved decisions that set the same thing in different directions (data.sets).
+
+    A decision listed in another decision's data.replaces no longer counts.
+    All decisions that disagree on one key become one finding.
+    """
     decided = [d for d in _of(ctx.store, "decision", DECIDED) if d.get("data", {}).get("sets")]
-    for a, b in combinations(decided, 2):
-        for key in sorted(set(a["data"]["sets"]) & set(b["data"]["sets"])):
-            if a["data"]["sets"][key] != b["data"]["sets"][key]:
-                subject = "-".join(sorted([a["id"], b["id"]])) + "-" + key.replace(":", "-").replace(" ", "-")
-                out.append(Finding(
-                    "decision-contradiction", subject, "conflict",
-                    f"Two approved decisions disagree on {key}: {a['data']['sets'][key]} versus {b['data']['sets'][key]}",
-                    a["owner"], [a["id"], b["id"]], act=[a["owner"], b["owner"]],
-                    data={"key": key, "values": {a["id"]: a["data"]["sets"][key], b["id"]: b["data"]["sets"][key]}}))
+    replaced = {r for d in decided for r in d.get("data", {}).get("replaces", [])}
+    live = [d for d in decided if d["id"] not in replaced]
+    by_key = {}
+    for d in live:
+        for key, value in d["data"]["sets"].items():
+            by_key.setdefault(key, {})[d["id"]] = value
+    out = []
+    for key, values in sorted(by_key.items()):
+        if len(set(values.values())) < 2:
+            continue
+        ids = sorted(values)
+        owners = sorted({ctx.store[i]["owner"] for i in ids})
+        directions = " versus ".join(sorted(set(values.values())))
+        out.append(Finding(
+            "decision-contradiction", key.replace(":", "-").replace(" ", "-"), "conflict",
+            f"{len(ids)} approved decisions disagree on {key}: {directions}",
+            ctx.store[ids[0]]["owner"], ids, act=owners, data={"key": key, "values": values}))
     return out
 
 
@@ -97,8 +110,8 @@ def strategic_misalignment(ctx):
     out = []
     for record in sorted(ctx.store.values(), key=lambda r: r["id"]):
         if record["kind"] in ("work_item", "commitment", "initiative") and record["status"] in OPEN:
-            for objective_id in record.get("supports", []):
-                if objective_id in retired:
+            for objective_id in sorted(reachable(ctx.store, record["id"], ("supports",)) & set(retired)):
+                if True:
                     out.append(Finding(
                         "strategic-misalignment", record["id"], "risk",
                         f"Still going, but the objective it supports was retired: {retired[objective_id]['summary']}",
@@ -116,23 +129,32 @@ def ownership_gap(ctx):
     for record in sorted(ctx.store.values(), key=lambda r: r["id"]):
         if record["kind"] in ("work_item", "commitment", "followup", "decision") and record["status"] in OPEN \
                 and not ctx.org.is_active_person(record["owner"]):
-            manager = ctx.org.manager_of(record["owner"], ctx.day)
+            status = ctx.org.status.get(record["owner"], "inactive")
+            why = "its owner has left" if status == "left" else f"its owner's status changed ({status.replace('_', ' ')})"
+            # Route to the manager, then to approvers or contributors for what it rolls up to.
+            routed = [m for m in [ctx.org.active_manager(record["owner"], ctx.day, record["audience"])] if m] \
+                or ctx.org.approvers(record["id"], ctx.store, ctx.day) \
+                or ctx.org.contributors(record["id"], ctx.store, ctx.day)
             out.append(Finding(
                 "ownership-gap", record["id"], "risk",
-                f"Nobody owns this now that its owner has left: {record['summary']}",
-                manager or record["owner"], [record["id"]],
-                act=[manager] if manager else [], data={"former_owner": record["owner"]}))
+                f"Needs a new owner because {why}: {record['summary']}",
+                routed[0] if routed else record["owner"], [record["id"]], act=routed,
+                data={"former_owner": record["owner"], "owner_status": status, "unrouted": not routed}))
     return out
 
 
 @pattern("handoff-failure")
 def handoff_failure(ctx):
     """Work finished, but something waiting on it is still marked blocked or waiting."""
+    def when(r):
+        # Dates if both sides have them, otherwise day numbers.
+        return r.get("updated_date") or r.get("updated_day", 0)
+
     out = []
     for upstream in _of(ctx.store, "work_item", {"done"}):
-        finished = upstream.get("updated_day", 0)
         for downstream in _of(ctx.store, "work_item", {"blocked", "waiting"}):
-            if upstream["id"] in downstream.get("depends_on", []) and downstream.get("updated_day", 0) <= finished:
+            a, b = when(downstream), when(upstream)
+            if upstream["id"] in downstream.get("depends_on", []) and type(a) is type(b) and a <= b:
                 out.append(Finding(
                     "handoff-failure", downstream["id"], "risk",
                     f"{upstream['summary']} is done, but this is still marked {downstream['status']}",
@@ -170,7 +192,7 @@ def duplicate_work(ctx, threshold=0.6):
         if b["id"] in a.get("data", {}).get("not_same_as", []) or a["id"] in b.get("data", {}).get("not_same_as", []):
             continue
         score, shared = similarity(a["summary"], b["summary"])
-        if score >= threshold:
+        if score >= threshold and len(shared) >= 2:
             out.append(Finding(
                 "duplicate-work", f"{a['id']}-{b['id']}", "observation",
                 f"These look like the same work ({', '.join(sorted(shared))}): {a['summary']} / {b['summary']}",
@@ -181,7 +203,13 @@ def duplicate_work(ctx, threshold=0.6):
 
 @pattern("financial-exposure")
 def financial_exposure(ctx):
-    """One late piece of work puts several promises' value at risk (data.value on commitments)."""
+    """One late piece of work puts several promises' value at risk (data.value on commitments).
+
+    Each finding totals the promises one blocker threatens. A promise blocked
+    by two pieces of work appears in both findings and is listed in
+    also_blocked_by_other_work, so totals across findings aren't added up. A
+    deal that depends on a promise is its own contract and counts separately.
+    """
     at_risk = {}
     for conflict in _of(ctx.store, "conflict", {"open"}):
         commitment = ctx.store.get((conflict.get("about") or [None])[0])
@@ -196,12 +224,15 @@ def financial_exposure(ctx):
             continue
         total = sum(c["data"]["value"] for c in valued)
         work = ctx.store[work_id]
+        elsewhere = sorted({c["id"] for c in valued for other, cs in at_risk.items()
+                            if other != work_id and c in cs})
         out.append(Finding(
             "financial-exposure", work_id, "risk",
             f"{work['summary']} puts {len(valued)} promise(s) worth {total:,} at risk",
             work["owner"], [work_id] + [c["id"] for c in valued],
             act=[work["owner"]], inform=sorted({c["owner"] for c in valued}),
-            data={"total_value": total, "commitments": [c["id"] for c in valued], "value": total}))
+            data={"total_value": total, "commitments": [c["id"] for c in valued],
+                  "also_blocked_by_other_work": elsewhere}))
     return out
 
 
@@ -228,15 +259,28 @@ def opportunity(ctx):
 
 @pattern("precedent")
 def precedent(ctx, threshold=0.5):
-    """An open conflict looks like one that was already resolved. Point to how it went."""
+    """An open conflict is about something like a conflict that was already resolved.
+
+    Compares what the conflicts are about (their first linked record), not the
+    conflict text, which is mostly a shared template.
+    """
+    def subject(conflict):
+        about = conflict.get("about") or []
+        record = ctx.store.get(about[0]) if about else None
+        return record["summary"] if record is not None and record["id"] != conflict["id"] else None
+
     out = []
     resolved = _of(ctx.store, "conflict", {"resolved"})
     for current in _of(ctx.store, "conflict", {"open"}):
         best = None
+        now = subject(current)
         for past in resolved:
-            if past["id"] == current["id"]:
+            then = subject(past)
+            if past["id"] == current["id"] or now is None or then is None:
                 continue
-            score, shared = similarity(current["summary"], past["summary"])
+            score, shared = similarity(now, then)
+            if len(shared) < 2:
+                continue
             if score >= threshold and (best is None or score > best[0]):
                 best = (score, past, shared)
         if best:

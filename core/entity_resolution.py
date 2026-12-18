@@ -21,14 +21,16 @@ STOPWORDS = {
 
 # Each group lists terms that mean the same thing. The first term is the canonical one.
 SYNONYM_GROUPS = [
-    ["sso", "single sign-on", "single sign on", "signon", "saml", "login", "sign-in", "sign in"],
+    ["sso", "single sign-on", "single sign on", "signon", "saml"],
+    ["login", "log in", "sign-in", "sign in"],
     ["auth", "authentication", "authn"],
     ["migration", "migrate", "cutover", "conversion"],
     ["portal", "customer portal", "client portal"],
     ["billing", "invoicing", "invoice"],
-    ["onboarding", "implementation", "go-live", "go live"],
+    ["implementation", "onboarding"],
     ["api", "integration", "integrations", "endpoint"],
-    ["report", "reporting", "dashboard", "dashboards"],
+    ["report", "reporting", "reports"],
+    ["dashboard", "dashboards"],
     ["payroll", "pay run", "payrun"],
 ]
 
@@ -81,11 +83,12 @@ def _linked(a: dict, b: dict) -> bool:
         or b["id"] in a.get("data", {}).get("same_as", []) or a["id"] in b.get("data", {}).get("same_as", [])
 
 
-def suggest_matches(records, threshold=0.5, kinds=None):
+def suggest_matches(records, threshold=0.5, kinds=None, min_shared=2):
     """Pairs of records that may describe the same thing, best first.
 
     Skips pairs already linked, pairs a person marked as different
-    (data.not_same_as), and records of different kinds.
+    (data.not_same_as), records of different kinds, and pairs that share
+    fewer than min_shared terms (one common word is not a match).
     Returns [{"a", "b", "score", "shared"}].
     """
     items = sorted((r for r in records if kinds is None or r["kind"] in kinds), key=lambda r: r["id"])
@@ -97,6 +100,6 @@ def suggest_matches(records, threshold=0.5, kinds=None):
             if b["id"] in a.get("data", {}).get("not_same_as", []) or a["id"] in b.get("data", {}).get("not_same_as", []):
                 continue
             score, shared = similarity(a["summary"], b["summary"])
-            if score >= threshold:
+            if score >= threshold and len(shared) >= min_shared:
                 out.append({"a": a["id"], "b": b["id"], "score": round(score, 2), "shared": sorted(shared)})
     return sorted(out, key=lambda m: (-m["score"], m["a"], m["b"]))
