@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from .access import can_read, covers
 from .contracts import write_record
+from .detectors import ALL, run as run_detectors
 from .graph import shared_subset
 from .risk import blockers, deadline, describe
 
@@ -163,13 +164,16 @@ def _follow_through(w):
             w.write(closed, inform=[closed["owner"], data.get("requested_by", closed["owner"])])
 
 
-def detect(store, day, model, today=None, org=None):
+def detect(store, day, model, today=None, org=None, detectors=None):
     """Run every detector once. Returns (store, alerts).
 
     Pass an Organization to route alerts through reporting lines, approval
     rights and capacities. Without one, alerts go to owners only.
+    detectors: the pattern library to run after schedule conflicts and decision
+    follow-through (default: every built-in detector in core.detectors).
     """
     w = _Writer(store, day, model, today, org)
     _conflicts(w)
     _follow_through(w)
+    run_detectors(w, ALL if detectors is None else detectors)
     return w.store, w.alerts

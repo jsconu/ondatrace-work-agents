@@ -28,6 +28,8 @@ def build(out: Path) -> Path:
         zf.write(skill / "SKILL.md", "work-hub/SKILL.md")
         zf.write(skill / "scripts" / "hub.py", "work-hub/scripts/hub.py")
         zf.write(ROOT / "LICENSE", "work-hub/LICENSE")
+        for path in sorted((ROOT / "core" / "detectors").glob("*.py")):
+            zf.write(path, f"work-hub/lib/core/detectors/{path.name}")
         for folder, names in LIB_PARTS.items():
             files = [ROOT / folder / n for n in names] if names else sorted((ROOT / folder).glob("*.json"))
             for path in files:

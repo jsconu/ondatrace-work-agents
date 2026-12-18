@@ -204,8 +204,13 @@ def _plain_items(module, identity, index, since=None):
         return sorted((r for r in index.of_kind("work_item")
                        if r["owner"] == identity and item_type(r) in ("request", "incident") and open_(r)), key=_due_key)
     if module == "my_next_actions":
-        return sorted((r for r in index.records if r["kind"] in ("followup", "commitment")
-                       and r["owner"] == identity and open_(r) and not r.get("data", {}).get("waiting_on")), key=_due_key)
+        own = sorted((r for r in index.records if r["kind"] in ("followup", "commitment")
+                      and r["owner"] == identity and open_(r) and not r.get("data", {}).get("waiting_on")), key=_due_key)
+        # Findings from the detector library that this person owns, worst kinds first.
+        rank = {"conflict": 0, "risk": 1, "observation": 2}
+        found = sorted((r for r in index.records if r.get("data", {}).get("pattern") and r["owner"] == identity
+                        and r["status"] == "open"), key=lambda r: (rank.get(r["kind"], 3), r["id"]))
+        return own + found
     if module == "waiting_on_others":
         return sorted((r for r in index.records if r.get("data", {}).get("waiting_on") and open_(r)), key=_due_key)
     if module == "what_changed":
@@ -217,7 +222,9 @@ def _plain_items(module, identity, index, since=None):
     if module == "decision_log":
         return [r for r in index.of_kind("decision") if index.in_scope(r)]
     if module == "dependency_map":
-        return [r for r in index.of_kind("commitment") if r.get("depends_on") and index.in_scope(r)]
+        findings = [r for r in index.records if r.get("data", {}).get("pattern") and r["status"] == "open"
+                    and r["owner"] != identity and index.in_scope(r)]
+        return [r for r in index.of_kind("commitment") if r.get("depends_on") and index.in_scope(r)] + findings
     if module == "decisions_due":
         return [r for r in index.of_kind("decision") if r["owner"] == identity and r["status"] == "requested"]
     return []
