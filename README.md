@@ -28,6 +28,7 @@ When the decision comes back, it flows through the same workspaces. Nothing is w
 |---|---|
 | `docs/PLAN.md` | The product and engineering plan |
 | `docs/TEAM_PILOT.md` | How to run the team pilot on shared folders, and what it doesn't promise |
+| `docs/HOSTING_PLAN.md` | On hold: what hosting Work Agents would take, reusing the Delivery Agents service |
 | `schemas/` | JSON Schemas for shared records, identities and events |
 | `modules/registry.json` | The fixed list of hub module types and the responsibility signals that choose them |
 | `skills/work-hub/SKILL.md` | Interview, preview, edit and save instructions for the assistant |
