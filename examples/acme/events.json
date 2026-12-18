@@ -1,5 +1,5 @@
 {
-  "note": "Ordered events for the Acme story. ev-1 is delivered twice on purpose: replaying it must create nothing new. No event writes to an external system or sends a message.",
+  "note": "Ordered events for the Acme story. Only people's actions are written here. Conflicts, follow-ups and decision closure are derived by core/detect.py. ev-1 is delivered twice on purpose: replaying it must create nothing new. No event writes to an external system or sends a message.",
   "events": [
     {
       "id": "ev-1",
@@ -102,40 +102,6 @@
             "data": {
               "ticket": "PLAT-412",
               "sprint_end_day": 22
-            }
-          }
-        }
-      ],
-      "external_writes": [],
-      "outbound_messages": []
-    },
-    {
-      "id": "ev-2",
-      "day": 9,
-      "actor": "system-change-detection",
-      "type": "conflict_detected",
-      "description": "A promise due day 14 depends on work with no confirmed date. The plan still shows green. The conflict goes to the commitment owner with a question.",
-      "dedupe_key": "conflict/commitment-17/forecast-412",
-      "upserts": [
-        {
-          "expected_version": null,
-          "record": {
-            "id": "conflict-1",
-            "version": 1,
-            "kind": "conflict",
-            "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
-            "basis": "inference",
-            "owner": "account-owner-2",
-            "audience": "portal-launch-group",
-            "status": "open",
-            "about": [
-              "commitment-17",
-              "forecast-412"
-            ],
-            "updated_day": 9,
-            "data": {
-              "question": "Has engineering confirmed an earliest feasible date, and does the customer need full scope by day 14?",
-              "evidence_quality": "low"
             }
           }
         }
@@ -265,7 +231,7 @@
       "day": 11,
       "actor": "sponsor-1",
       "type": "decision_approved",
-      "description": "Sponsor approves the pilot inside delegated authority. The customer has not answered yet, so the original promise stays as it is. The open conflict is marked addressed by the decision.",
+      "description": "Sponsor approves the pilot inside delegated authority. The customer has not answered yet, so the original promise stays as it is.",
       "dedupe_key": "decision/decision-4#2",
       "upserts": [
         {
@@ -327,59 +293,6 @@
               "full_delivery_day": 18
             }
           }
-        },
-        {
-          "expected_version": 1,
-          "record": {
-            "id": "conflict-1",
-            "version": 2,
-            "kind": "conflict",
-            "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
-            "basis": "inference",
-            "owner": "account-owner-2",
-            "audience": "portal-launch-group",
-            "status": "addressed",
-            "about": [
-              "commitment-17",
-              "forecast-412"
-            ],
-            "updated_day": 11,
-            "data": {
-              "question": "Has engineering confirmed an earliest feasible date, and does the customer need full scope by day 14?",
-              "evidence_quality": "low",
-              "addressed_by": "decision-4"
-            }
-          }
-        }
-      ],
-      "external_writes": [],
-      "outbound_messages": []
-    },
-    {
-      "id": "ev-6b",
-      "day": 11,
-      "actor": "system-decision-follow-through",
-      "type": "followup_created",
-      "description": "An approved decision creates a customer follow-up for the account owner. It is a task. Nothing is sent.",
-      "dedupe_key": "followup/followup-1#1",
-      "upserts": [
-        {
-          "expected_version": null,
-          "record": {
-            "id": "followup-1",
-            "version": 1,
-            "kind": "followup",
-            "summary": "Confirm the day 14 pilot and day 18 full delivery with the customer",
-            "basis": "decision",
-            "owner": "account-owner-2",
-            "audience": "portal-launch-group",
-            "status": "open",
-            "due_day": 12,
-            "depends_on": [
-              "decision-4"
-            ],
-            "updated_day": 11
-          }
         }
       ],
       "external_writes": [],
@@ -420,55 +333,6 @@
             "data": {
               "customer_response": "accepted",
               "full_delivery_day": 18
-            }
-          }
-        },
-        {
-          "expected_version": 1,
-          "record": {
-            "id": "followup-1",
-            "version": 2,
-            "kind": "followup",
-            "summary": "Confirm the day 14 pilot and day 18 full delivery with the customer",
-            "basis": "decision",
-            "owner": "account-owner-2",
-            "audience": "portal-launch-group",
-            "status": "done",
-            "due_day": 12,
-            "depends_on": [
-              "decision-4"
-            ],
-            "updated_day": 12
-          }
-        },
-        {
-          "expected_version": 2,
-          "record": {
-            "id": "decision-4",
-            "version": 3,
-            "kind": "decision",
-            "summary": "Approved: day 14 pilot with full delivery on day 18. Customer confirmed",
-            "basis": "decision",
-            "owner": "sponsor-1",
-            "audience": "portal-launch-group",
-            "status": "closed",
-            "depends_on": [
-              "commitment-17"
-            ],
-            "supports": [
-              "objective-3"
-            ],
-            "evidence": [
-              "forecast-412",
-              "proposal-pilot-1"
-            ],
-            "updated_day": 12,
-            "data": {
-              "approved_option": "pilot-day-14-full-day-18",
-              "approved_by": "sponsor-1",
-              "approved_day": 11,
-              "within_delegated_authority": true,
-              "requested_by": "proj-1"
             }
           }
         }

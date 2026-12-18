@@ -33,7 +33,7 @@ When the decision comes back, it flows through the same workspaces. Nothing is w
 | `profiles/` | Editable starting profiles: the four Acme roles, a hybrid lead, an engineer on incident duty and an operations coordinator |
 | `renderers/` | The profile preview, the Markdown hub snapshot and the demo page generator |
 | `demo/index.html` | The interactive demo, built from the fixtures by `python -m renderers.demo` |
-| `core/` | Access rules, contract validation, profile composition and a small event replay for fixtures |
+| `core/` | Access rules, contract validation, profile composition, change detection and event replay |
 | `examples/acme/` | Synthetic identities, baseline records, events and hand-written expected results |
 | `tests/` | Contract tests and the Acme scenario tests |
 
@@ -69,14 +69,17 @@ Open `demo/index.html` in a browser to switch between the five people and step t
 - Each hub's flagged items and next step match the expected results, and come from generic rules about record kinds and links, not from anything specific to Acme.
 - Every flagged item and linked record in a hub is one that person can read. The outsider's hub mentions nothing from the project.
 - The demo page can't drift from the fixtures. A test fails if it's out of date.
+- Conflicts, customer follow-ups and decision closure are derived by code. The story data holds only what people did.
+- Replaying the whole story twice changes no record and sends no new alert. Alerts reach only people who can read the record.
+- A conflict never links evidence that some of its readers can't see.
 
 ## Limits worth knowing
 
-The replay code applies fixtures so the tests can check expected results. It isn't change detection yet. The access rules are an in-memory model of the design, not a security boundary. The demo page bundles all five precomputed views, so its source shows everything. It demonstrates what each person would see, not how access is enforced. A real deployment needs an authenticated service, tenant isolation and audit, which the plan covers under the organization rollout.
+Change detection covers one pattern so far: a promise that depends on work whose forecast or sprint lands after the promised day. It reads the shared records only; nothing pulls from a real ticket system yet. The access rules are an in-memory model of the design, not a security boundary. The demo page bundles all five precomputed views, so its source shows everything. It demonstrates what each person would see, not how access is enforced. A real deployment needs an authenticated service, tenant isolation and audit, which the plan covers under the organization rollout.
 
 ## Build order
 
-The plan lists eight issues in build order. Issues 01 to 04 are done: fixtures, contracts, the interview and profile editor, and the first four hubs. Next is change detection and decision follow-through, so conflicts and follow-ups are produced by code instead of written into the fixtures.
+The plan lists eight issues in build order. Issues 01 to 05 are done: fixtures, contracts, the interview and profile editor, the first four hubs, and change detection with decision follow-through. Next is packaging the single-user skill.
 
 ## Contributing a new occupation
 

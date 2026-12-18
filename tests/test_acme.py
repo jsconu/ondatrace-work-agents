@@ -172,7 +172,7 @@ class Loop(unittest.TestCase):
         self.assertEqual(store["forecast-412"]["basis"], "forecast")
         self.assertEqual(store["commitment-17"]["basis"], "promise")
         self.assertEqual(store["decision-4"]["basis"], "decision")
-        self.assertEqual(store["conflict-1"]["basis"], "inference")
+        self.assertEqual(store["conflict-commitment-17"]["basis"], "inference")
 
     def test_nothing_leaves_the_system(self):
         for event in EVENTS:

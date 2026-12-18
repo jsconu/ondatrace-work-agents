@@ -1,80 +1,213 @@
 {
-  "note": "Expected results, written before any implementation. Access lists are hand written so they check the access code instead of echoing it.",
+  "note": "Expected results, written before any implementation. Access lists are hand written so they check the access code instead of echoing it. Derived records (conflicts, follow-ups, decision closure) are named conflict-<commitment> and followup-<decision>.",
   "scenario": "acme-sso",
   "phases": {
-    "baseline": { "as_of_day": 8, "after_event": null },
-    "opening": { "as_of_day": 9, "after_event": "ev-2" },
-    "escalated": { "as_of_day": 10, "after_event": "ev-5" },
-    "resolved": { "as_of_day": 11, "after_event": "ev-6b" },
-    "customer_confirmed": { "as_of_day": 12, "after_event": "ev-7" }
+    "baseline": {
+      "as_of_day": 8,
+      "after_event": null
+    },
+    "opening": {
+      "as_of_day": 9,
+      "after_event": "ev-1-replay"
+    },
+    "escalated": {
+      "as_of_day": 10,
+      "after_event": "ev-5"
+    },
+    "resolved": {
+      "as_of_day": 11,
+      "after_event": "ev-6"
+    },
+    "customer_confirmed": {
+      "as_of_day": 12,
+      "after_event": "ev-7"
+    }
   },
   "access": {
     "baseline": {
-      "group_members": ["approved-brief-7", "commitment-17", "metric-portal-plan", "objective-3", "work-412"],
-      "personal_extra": { "eng-1": ["note-eng-1"] }
+      "group_members": [
+        "approved-brief-7",
+        "commitment-17",
+        "metric-portal-plan",
+        "objective-3",
+        "work-412"
+      ],
+      "personal_extra": {
+        "eng-1": [
+          "note-eng-1"
+        ]
+      }
     },
     "opening": {
       "group_members": [
-        "approved-brief-7", "commitment-17", "conflict-1", "forecast-412",
-        "metric-portal-plan", "objective-3", "obs-sprint-move-1", "work-412"
+        "approved-brief-7",
+        "commitment-17",
+        "conflict-commitment-17",
+        "forecast-412",
+        "metric-portal-plan",
+        "objective-3",
+        "obs-sprint-move-1",
+        "work-412"
       ],
-      "personal_extra": { "eng-1": ["note-eng-1"] }
+      "personal_extra": {
+        "eng-1": [
+          "note-eng-1"
+        ]
+      }
     },
     "escalated": {
       "group_members": [
-        "approved-brief-7", "commitment-17", "conflict-1", "decision-4", "forecast-412",
-        "metric-portal-plan", "objective-3", "obs-sprint-move-1", "proposal-pilot-1", "work-412"
+        "approved-brief-7",
+        "commitment-17",
+        "conflict-commitment-17",
+        "decision-4",
+        "forecast-412",
+        "metric-portal-plan",
+        "objective-3",
+        "obs-sprint-move-1",
+        "proposal-pilot-1",
+        "work-412"
       ],
-      "personal_extra": { "eng-1": ["note-eng-1"] }
+      "personal_extra": {
+        "eng-1": [
+          "note-eng-1"
+        ]
+      }
     },
     "resolved": {
       "group_members": [
-        "approved-brief-7", "commitment-17", "conflict-1", "decision-4", "followup-1", "forecast-412",
-        "metric-portal-plan", "objective-3", "obs-sprint-move-1", "proposal-pilot-1", "work-412"
+        "approved-brief-7",
+        "commitment-17",
+        "conflict-commitment-17",
+        "decision-4",
+        "followup-decision-4",
+        "forecast-412",
+        "metric-portal-plan",
+        "objective-3",
+        "obs-sprint-move-1",
+        "proposal-pilot-1",
+        "work-412"
       ],
-      "personal_extra": { "eng-1": ["note-eng-1"] }
+      "personal_extra": {
+        "eng-1": [
+          "note-eng-1"
+        ]
+      }
     },
     "customer_confirmed": {
       "group_members": [
-        "approved-brief-7", "commitment-17", "conflict-1", "decision-4", "followup-1", "forecast-412",
-        "metric-portal-plan", "objective-3", "obs-sprint-move-1", "proposal-pilot-1", "work-412"
+        "approved-brief-7",
+        "commitment-17",
+        "conflict-commitment-17",
+        "decision-4",
+        "followup-decision-4",
+        "forecast-412",
+        "metric-portal-plan",
+        "objective-3",
+        "obs-sprint-move-1",
+        "proposal-pilot-1",
+        "work-412"
       ],
-      "personal_extra": { "eng-1": ["note-eng-1"] }
+      "personal_extra": {
+        "eng-1": [
+          "note-eng-1"
+        ]
+      }
     }
   },
   "views": {
     "opening": {
       "eng-1": {
-        "modules": ["agile_board", "review_inbox", "what_changed", "my_next_actions", "waiting_on_others"],
-        "highlights": [
-          { "module": "agile_board", "record": "work-412", "reason": "Sprint ends day 22. A commitment due day 14 depends on it." }
+        "modules": [
+          "agile_board",
+          "review_inbox",
+          "what_changed",
+          "my_next_actions",
+          "waiting_on_others"
         ],
-        "action": { "id": "confirm_earliest_feasible_date_or_request_help", "target": "forecast-412" }
+        "highlights": [
+          {
+            "module": "agile_board",
+            "record": "work-412",
+            "reason": "Sprint ends day 22. A commitment due day 14 depends on it."
+          }
+        ],
+        "action": {
+          "id": "confirm_earliest_feasible_date_or_request_help",
+          "target": "forecast-412"
+        }
       },
       "prod-1": {
-        "modules": ["roadmap", "idea_intake", "what_changed", "my_next_actions", "waiting_on_others"],
-        "highlights": [
-          { "module": "roadmap", "record": "work-412", "reason": "Launch feature is at risk." },
-          { "module": "roadmap", "record": "commitment-17", "reason": "Linked customer need, due day 14." }
+        "modules": [
+          "roadmap",
+          "idea_intake",
+          "what_changed",
+          "my_next_actions",
+          "waiting_on_others"
         ],
-        "action": { "id": "compare_smaller_first_release_with_delay", "target": "work-412" }
+        "highlights": [
+          {
+            "module": "roadmap",
+            "record": "work-412",
+            "reason": "Launch feature is at risk."
+          },
+          {
+            "module": "roadmap",
+            "record": "commitment-17",
+            "reason": "Linked customer need, due day 14."
+          }
+        ],
+        "action": {
+          "id": "compare_smaller_first_release_with_delay",
+          "target": "work-412"
+        }
       },
       "proj-1": {
-        "modules": ["ondatrace_today", "dependency_map", "decision_log", "status_draft", "what_changed", "my_next_actions", "waiting_on_others"],
-        "highlights": [
-          { "module": "ondatrace_today", "record": "metric-portal-plan", "reason": "Plan is green while the evidence conflicts." },
-          { "module": "dependency_map", "record": "conflict-1", "reason": "Open conflict with an owner and a question." }
+        "modules": [
+          "ondatrace_today",
+          "dependency_map",
+          "decision_log",
+          "status_draft",
+          "what_changed",
+          "my_next_actions",
+          "waiting_on_others"
         ],
-        "action": { "id": "verify_forecast_find_owner_draft_decision_request", "target": "conflict-1" }
+        "highlights": [
+          {
+            "module": "ondatrace_today",
+            "record": "metric-portal-plan",
+            "reason": "Plan is green while the evidence conflicts."
+          },
+          {
+            "module": "dependency_map",
+            "record": "conflict-commitment-17",
+            "reason": "Open conflict with an owner and a question."
+          }
+        ],
+        "action": {
+          "id": "verify_forecast_find_owner_draft_decision_request",
+          "target": "conflict-commitment-17"
+        }
       },
       "sponsor-1": {
-        "modules": ["kpi_exceptions", "decisions_due", "what_changed", "my_next_actions", "waiting_on_others"],
+        "modules": [
+          "kpi_exceptions",
+          "decisions_due",
+          "what_changed",
+          "my_next_actions",
+          "waiting_on_others"
+        ],
         "highlights": [],
         "decisions_due": [],
         "action": null
       },
       "outsider-1": {
-        "modules": ["intake_queue", "what_changed", "my_next_actions", "waiting_on_others"],
+        "modules": [
+          "intake_queue",
+          "what_changed",
+          "my_next_actions",
+          "waiting_on_others"
+        ],
         "highlights": [],
         "decisions_due": [],
         "action": null
@@ -82,37 +215,82 @@
     },
     "escalated": {
       "sponsor-1": {
-        "modules": ["kpi_exceptions", "decisions_due", "what_changed", "my_next_actions", "waiting_on_others"],
-        "highlights": [
-          { "module": "decisions_due", "record": "decision-4", "reason": "Escalated. Decision needed by day 11." }
+        "modules": [
+          "kpi_exceptions",
+          "decisions_due",
+          "what_changed",
+          "my_next_actions",
+          "waiting_on_others"
         ],
-        "decisions_due": ["decision-4"],
-        "decision_card_shows": ["deadline", "options", "affected_objective", "recommendation"],
-        "action": { "id": "approve_within_delegated_authority_or_request_another_option", "target": "decision-4" }
+        "highlights": [
+          {
+            "module": "decisions_due",
+            "record": "decision-4",
+            "reason": "Escalated. Decision needed by day 11."
+          }
+        ],
+        "decisions_due": [
+          "decision-4"
+        ],
+        "decision_card_shows": [
+          "deadline",
+          "options",
+          "affected_objective",
+          "recommendation"
+        ],
+        "action": {
+          "id": "approve_within_delegated_authority_or_request_another_option",
+          "target": "decision-4"
+        }
       }
     },
     "resolved": {
       "eng-1": {
         "highlights": [
-          { "module": "what_changed", "record": "proposal-pilot-1", "reason": "Proposed scope change." }
+          {
+            "module": "what_changed",
+            "record": "proposal-pilot-1",
+            "reason": "Proposed scope change."
+          }
         ],
-        "action": { "id": "acknowledge_scope_change", "target": "proposal-pilot-1" }
+        "action": {
+          "id": "acknowledge_scope_change",
+          "target": "proposal-pilot-1"
+        }
       },
       "prod-1": {
         "highlights": [
-          { "module": "roadmap", "record": "proposal-pilot-1", "reason": "Split release." }
+          {
+            "module": "roadmap",
+            "record": "proposal-pilot-1",
+            "reason": "Split release."
+          }
         ],
-        "action": { "id": "plan_split_release", "target": "proposal-pilot-1" }
+        "action": {
+          "id": "plan_split_release",
+          "target": "proposal-pilot-1"
+        }
       },
       "proj-1": {
         "highlights": [
-          { "module": "waiting_on_others", "record": "followup-1", "reason": "Customer follow-up." }
+          {
+            "module": "waiting_on_others",
+            "record": "followup-decision-4",
+            "reason": "Customer follow-up."
+          }
         ],
-        "action": { "id": "track_customer_follow_up", "target": "followup-1" }
+        "action": {
+          "id": "track_customer_follow_up",
+          "target": "followup-decision-4"
+        }
       },
       "sponsor-1": {
         "highlights": [
-          { "module": "decisions_due", "record": "decision-4", "reason": "Awaiting customer confirmation." }
+          {
+            "module": "decisions_due",
+            "record": "decision-4",
+            "reason": "Awaiting customer confirmation."
+          }
         ],
         "decisions_due": [],
         "action": null
@@ -126,32 +304,108 @@
   },
   "record_state": {
     "resolved": {
-      "commitment-17": { "version": 3, "due_day": 14, "status": "active" },
-      "forecast-412": { "version": 2 },
-      "decision-4": { "version": 2, "status": "awaiting_customer_confirmation" }
+      "commitment-17": {
+        "version": 3,
+        "due_day": 14,
+        "status": "active"
+      },
+      "forecast-412": {
+        "version": 2
+      },
+      "decision-4": {
+        "version": 2,
+        "status": "awaiting_customer_confirmation"
+      },
+      "conflict-commitment-17": {
+        "status": "addressed"
+      },
+      "followup-decision-4": {
+        "version": 1,
+        "status": "open",
+        "owner": "account-owner-2"
+      }
     },
     "customer_confirmed": {
-      "commitment-17": { "version": 4, "due_day": 14, "status": "active" },
-      "followup-1": { "version": 2, "status": "done" },
-      "decision-4": { "version": 3, "status": "closed" }
+      "commitment-17": {
+        "version": 4,
+        "due_day": 14,
+        "status": "active"
+      },
+      "followup-decision-4": {
+        "version": 2,
+        "status": "done"
+      },
+      "decision-4": {
+        "version": 3,
+        "status": "closed"
+      },
+      "conflict-commitment-17": {
+        "status": "resolved"
+      }
+    },
+    "opening": {
+      "conflict-commitment-17": {
+        "status": "open",
+        "owner": "account-owner-2"
+      }
+    },
+    "escalated": {
+      "conflict-commitment-17": {
+        "status": "open"
+      },
+      "commitment-17": {
+        "version": 3
+      }
     }
   },
   "replay": {
     "event": "ev-1",
     "times_delivered": 2,
     "records_created_by_second_delivery": 0,
-    "open_conflicts_after_opening": 1
+    "open_conflicts_after_opening": 1,
+    "alerts_from_second_delivery": 0
   },
   "outsider": {
     "identity": "outsider-1",
     "visible_records": [],
-    "counts": { "records": 0, "conflicts": 0, "decisions": 0 },
-    "search_hits": { "Acme": 0, "PLAT-412": 0, "SSO": 0, "single sign-on": 0 }
+    "counts": {
+      "records": 0,
+      "conflicts": 0,
+      "decisions": 0
+    },
+    "search_hits": {
+      "Acme": 0,
+      "PLAT-412": 0,
+      "SSO": 0,
+      "single sign-on": 0
+    }
   },
-  "private_note": { "record": "note-eng-1", "visible_to": ["eng-1"] },
+  "private_note": {
+    "record": "note-eng-1",
+    "visible_to": [
+      "eng-1"
+    ]
+  },
   "invariants": {
     "external_writes": [],
     "outbound_messages": [],
     "ticket_edits": []
+  },
+  "alerts": {
+    "note": "Who is told about each derived change. Only people who can read the record, and never the outsider.",
+    "conflict_opened_to": [
+      "account-owner-2",
+      "eng-1"
+    ],
+    "followup_opened_to": [
+      "account-owner-2"
+    ],
+    "decision_closed_to": [
+      "proj-1",
+      "sponsor-1"
+    ],
+    "never_to": [
+      "outsider-1"
+    ]
   }
 }
