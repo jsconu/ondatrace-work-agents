@@ -1,0 +1,68 @@
+# Ondatrace Work Agents
+
+An AI workspace that understands your job and connects your work to the rest of the organization.
+
+You tell your assistant what you're responsible for. It builds a work hub around those responsibilities. You share the commitments other teams depend on, and you see when their decisions change your work.
+
+**Status: planning stage.** What exists today is the Acme story written as fixtures with expected results, the shared record contracts, and tests that check both. There's no skill to download yet and no demo to click. The full plan is in [docs/PLAN.md](docs/PLAN.md).
+
+## The idea in one example
+
+Acme expects single sign-on by day 14. Work item PLAT-412 just moved to a sprint that ends on day 22, and the portal plan still shows green. A sprint boundary alone can't establish a delivery date, so something should notice the gap and tell the right people.
+
+In this design each person sees the same approved dependency in a hub built for their job.
+
+| Person | What they see | Their next step |
+|---|---|---|
+| Engineer | PLAT-412 on the sprint board, with the day 14 dependency | Confirm the earliest feasible date or ask for help |
+| Product manager | The launch feature on the roadmap, with its customer need | Compare a smaller first release with a delay |
+| Project manager | A green plan with conflicting evidence | Verify the forecast and draft a decision request |
+| Executive sponsor | One decision, once it's escalated | Approve within delegated authority or ask for another option |
+| Someone outside the project | Nothing. No trace of Acme | None |
+
+When the decision comes back, it flows through the same workspaces. Nothing is written to a ticket or sent to a customer automatically.
+
+## What's in the repo
+
+| Path | What it holds |
+|---|---|
+| `docs/PLAN.md` | The product and engineering plan |
+| `schemas/` | JSON Schemas for shared records, identities and events |
+| `modules/registry.json` | The fixed list of hub module types |
+| `core/` | Access rules, contract validation and a small event replay for fixtures |
+| `examples/acme/` | Synthetic identities, baseline records, events and hand-written expected results |
+| `tests/` | Contract tests and the Acme scenario tests |
+
+Everything in `examples/` is fictional. Live work data never goes in this repository.
+
+## Run it
+
+You need Python 3.10 or newer.
+
+```
+pip install -r requirements.txt
+python -m unittest discover -s tests -t .
+python -m core.validate examples/acme
+```
+
+## What the tests check so far
+
+- Unknown module types, missing audiences, bad references and stale writes are rejected.
+- A shared record can't point at something some of its readers can't see.
+- The excluded viewer gets no records, no counts and no search hits, in every phase of the story.
+- A private note stays private and its text never shows up in a shared record.
+- Replaying the sprint move twice creates nothing new.
+- A newer forecast doesn't replace a promise. The promise changes only when the account owner records the customer's answer.
+- Four distinct actions are specified, one per viewer, and each points at a record that viewer can read.
+
+## Limits worth knowing
+
+The replay code applies fixtures so the tests can check expected results. It isn't change detection yet. The access rules are an in-memory model of the design, not a security boundary. A real deployment needs an authenticated service, tenant isolation and audit, which the plan covers under the organization rollout.
+
+## Build order
+
+The plan lists eight issues in build order. Issues 01 and 02 are the fixtures and contracts here. Next is the interview and profile editor.
+
+## Contributing a new occupation
+
+Submit a fictional week of work, the modules you'd expect, one surprising exception, and one thing the person must never see. Show that the existing modules fall short before proposing a new one.

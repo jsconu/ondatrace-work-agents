@@ -1,0 +1,22 @@
+{
+  "note": "Synthetic. Every person, company and ticket here is fictional.",
+  "identities": [
+    { "id": "eng-1", "display_name": "Riley", "role": "software engineer", "demo_viewer": true },
+    { "id": "prod-1", "display_name": "Sam", "role": "product manager", "demo_viewer": true },
+    { "id": "proj-1", "display_name": "Dana", "role": "project manager", "demo_viewer": true },
+    { "id": "sponsor-1", "display_name": "Morgan", "role": "executive sponsor", "demo_viewer": true },
+    { "id": "account-owner-2", "display_name": "Jules", "role": "account owner", "demo_viewer": false },
+    { "id": "outsider-1", "display_name": "Casey", "role": "finance analyst", "demo_viewer": true }
+  ],
+  "groups": [
+    {
+      "id": "portal-launch-group",
+      "members": ["eng-1", "prod-1", "proj-1", "sponsor-1", "account-owner-2"]
+    },
+    { "id": "engineering-team", "members": ["eng-1"] },
+    {
+      "id": "all-employees",
+      "members": ["eng-1", "prod-1", "proj-1", "sponsor-1", "account-owner-2", "outsider-1"]
+    }
+  ]
+}

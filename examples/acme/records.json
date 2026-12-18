@@ -1,0 +1,75 @@
+{
+  "note": "Baseline shared records as of day 8, before the sprint move. Synthetic.",
+  "as_of_day": 8,
+  "records": [
+    {
+      "id": "objective-3",
+      "version": 1,
+      "kind": "objective",
+      "summary": "Deliver the customer portal to Acme with single sign-on",
+      "basis": "decision",
+      "owner": "sponsor-1",
+      "audience": "portal-launch-group",
+      "status": "active"
+    },
+    {
+      "id": "commitment-17",
+      "version": 3,
+      "kind": "commitment",
+      "summary": "Enable SSO for the portal customer by day 14",
+      "basis": "promise",
+      "owner": "account-owner-2",
+      "audience": "portal-launch-group",
+      "due_day": 14,
+      "status": "active",
+      "depends_on": ["work-412"],
+      "supports": ["objective-3"],
+      "evidence": ["approved-brief-7"],
+      "review_day": 10,
+      "supersedes": "commitment-17@2"
+    },
+    {
+      "id": "approved-brief-7",
+      "version": 1,
+      "kind": "evidence",
+      "summary": "Approved customer brief: single sign-on expected by day 14",
+      "basis": "observed",
+      "owner": "account-owner-2",
+      "audience": "portal-launch-group",
+      "status": "verified"
+    },
+    {
+      "id": "work-412",
+      "version": 1,
+      "kind": "work_item",
+      "summary": "Portal single sign-on authentication change (PLAT-412)",
+      "basis": "observed",
+      "owner": "eng-1",
+      "audience": "portal-launch-group",
+      "status": "backlog",
+      "supports": ["objective-3"],
+      "data": { "ticket": "PLAT-412" }
+    },
+    {
+      "id": "metric-portal-plan",
+      "version": 1,
+      "kind": "metric",
+      "summary": "Portal plan status: green",
+      "basis": "observed",
+      "owner": "proj-1",
+      "audience": "portal-launch-group",
+      "status": "green",
+      "data": { "value": "green", "as_of_day": 8 }
+    },
+    {
+      "id": "note-eng-1",
+      "version": 1,
+      "kind": "note",
+      "summary": "Draft thought: ask the platform contractor for review help if the date gets tight",
+      "basis": "inference",
+      "owner": "eng-1",
+      "audience": "personal:eng-1",
+      "status": "draft"
+    }
+  ]
+}

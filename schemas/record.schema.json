@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jsconu/ondatrace-work-agents/schemas/record.schema.json",
+  "title": "Shared record",
+  "description": "A claim someone can verify, challenge and update. Every record names an owner, an audience and a basis.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "version", "kind", "summary", "basis", "owner", "audience", "status"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "version": { "type": "integer", "minimum": 1 },
+    "kind": {
+      "enum": [
+        "objective", "initiative", "work_item", "commitment", "decision",
+        "risk", "metric", "evidence", "forecast", "observation",
+        "conflict", "proposal", "followup", "note"
+      ]
+    },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "basis": {
+      "description": "Keeps observed facts, forecasts, inferences, proposals, promises and authorized decisions apart.",
+      "enum": ["observed", "forecast", "inference", "proposal", "promise", "decision"]
+    },
+    "owner": { "type": "string", "minLength": 1 },
+    "audience": {
+      "description": "A group id, or personal:<identity id>. Required on every record.",
+      "type": "string",
+      "minLength": 1
+    },
+    "status": { "type": "string", "minLength": 1 },
+    "due_day": { "type": "integer", "minimum": 0 },
+    "review_day": { "type": "integer", "minimum": 0 },
+    "updated_day": { "type": "integer", "minimum": 0 },
+    "depends_on": { "$ref": "#/$defs/refs" },
+    "supports": { "$ref": "#/$defs/refs" },
+    "evidence": { "$ref": "#/$defs/refs" },
+    "about": { "$ref": "#/$defs/refs" },
+    "supersedes": {
+      "description": "Prior version of this record, written as id@version. History, not a live reference.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*@[0-9]+$"
+    },
+    "source": {
+      "description": "Stable source id and revision, so replaying an event creates no duplicates.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "revision"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "revision": { "type": "string", "minLength": 1 }
+      }
+    },
+    "data": { "type": "object" }
+  },
+  "$defs": {
+    "refs": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+      "uniqueItems": true
+    }
+  }
+}

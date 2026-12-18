@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jsconu/ondatrace-work-agents/schemas/identities.schema.json",
+  "title": "Identities and grants",
+  "description": "Who exists and which groups they belong to. Access comes from membership and explicit grants, never from a title.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["identities", "groups"],
+  "properties": {
+    "note": { "type": "string" },
+    "identities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "display_name", "role", "demo_viewer"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "display_name": { "type": "string" },
+          "role": { "type": "string" },
+          "demo_viewer": { "type": "boolean" }
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "members"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "members": {
+            "type": "array",
+            "items": { "type": "string" },
+            "uniqueItems": true
+          }
+        }
+      }
+    }
+  }
+}

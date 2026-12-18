@@ -1,0 +1,370 @@
+{
+  "note": "Ordered events for the Acme story. ev-1 is delivered twice on purpose: replaying it must create nothing new. No event writes to an external system or sends a message.",
+  "events": [
+    {
+      "id": "ev-1",
+      "day": 9,
+      "actor": "eng-1",
+      "type": "source_observation",
+      "description": "Engineer moves PLAT-412 into a sprint ending on day 22 and records that no delivery date is confirmed.",
+      "dedupe_key": "sprint-board/PLAT-412#rev-5",
+      "upserts": [
+        {
+          "expected_version": 1,
+          "record": {
+            "id": "work-412",
+            "version": 2,
+            "kind": "work_item",
+            "summary": "Portal single sign-on authentication change (PLAT-412)",
+            "basis": "observed",
+            "owner": "eng-1",
+            "audience": "portal-launch-group",
+            "status": "in_sprint",
+            "supports": ["objective-3"],
+            "updated_day": 9,
+            "data": { "ticket": "PLAT-412", "sprint_end_day": 22 }
+          }
+        },
+        {
+          "expected_version": null,
+          "record": {
+            "id": "obs-sprint-move-1",
+            "version": 1,
+            "kind": "observation",
+            "summary": "PLAT-412 moved to a sprint ending on day 22",
+            "basis": "observed",
+            "owner": "eng-1",
+            "audience": "portal-launch-group",
+            "status": "recorded",
+            "about": ["work-412"],
+            "updated_day": 9,
+            "source": { "id": "sprint-board/PLAT-412", "revision": "rev-5" }
+          }
+        },
+        {
+          "expected_version": null,
+          "record": {
+            "id": "forecast-412",
+            "version": 1,
+            "kind": "forecast",
+            "summary": "No confirmed delivery date. A sprint boundary alone cannot establish one",
+            "basis": "forecast",
+            "owner": "eng-1",
+            "audience": "portal-launch-group",
+            "status": "unconfirmed",
+            "about": ["work-412"],
+            "updated_day": 9,
+            "data": { "sprint_end_day": 22, "confirmed_day": null }
+          }
+        }
+      ],
+      "external_writes": [],
+      "outbound_messages": []
+    },
+    {
+      "id": "ev-1-replay",
+      "day": 9,
+      "actor": "eng-1",
+      "type": "source_observation",
+      "description": "The same sprint board revision arrives a second time. Nothing should change.",
+      "dedupe_key": "sprint-board/PLAT-412#rev-5",
+      "upserts": [
+        {
+          "expected_version": 1,
+          "record": {
+            "id": "work-412",
+            "version": 2,
+            "kind": "work_item",
+            "summary": "Portal single sign-on authentication change (PLAT-412)",
+            "basis": "observed",
+            "owner": "eng-1",
+            "audience": "portal-launch-group",
+            "status": "in_sprint",
+            "supports": ["objective-3"],
+            "updated_day": 9,
+            "data": { "ticket": "PLAT-412", "sprint_end_day": 22 }
+          }
+        }
+      ],
+      "external_writes": [],
+      "outbound_messages": []
+    },
+    {
+      "id": "ev-2",
+      "day": 9,
+      "actor": "system-change-detection",
+      "type": "conflict_detected",
+      "description": "A promise due day 14 depends on work with no confirmed date. The plan still shows green. The conflict goes to the commitment owner with a question.",
+      "dedupe_key": "conflict/commitment-17/forecast-412",
+      "upserts": [
+        {
+          "expected_version": null,
+          "record": {
+            "id": "conflict-1",
+            "version": 1,
+            "kind": "conflict",
+            "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+            "basis": "inference",
+            "owner": "account-owner-2",
+            "audience": "portal-launch-group",
+            "status": "open",
+            "about": ["commitment-17", "forecast-412"],
+            "updated_day": 9,
+            "data": {
+              "question": "Has engineering confirmed an earliest feasible date, and does the customer need full scope by day 14?",
+              "evidence_quality": "low"
+            }
+          }
+        }
+      ],
+      "external_writes": [],
+      "outbound_messages": []
+    },
+    {
+      "id": "ev-3",
+      "day": 10,
+      "actor": "eng-1",
+      "type": "forecast_update",
+      "description": "Engineering confirms day 18 for full delivery. The promise is not touched: a newer forecast cannot replace a promise.",
+      "dedupe_key": "forecast/forecast-412#2",
+      "upserts": [
+        {
+          "expected_version": 1,
+          "record": {
+            "id": "forecast-412",
+            "version": 2,
+            "kind": "forecast",
+            "summary": "Engineering confirms full delivery on day 18",
+            "basis": "forecast",
+            "owner": "eng-1",
+            "audience": "portal-launch-group",
+            "status": "confirmed",
+            "about": ["work-412"],
+            "updated_day": 10,
+            "data": { "sprint_end_day": 22, "confirmed_day": 10, "full_delivery_day": 18 }
+          }
+        }
+      ],
+      "external_writes": [],
+      "outbound_messages": []
+    },
+    {
+      "id": "ev-4",
+      "day": 10,
+      "actor": "prod-1",
+      "type": "proposal",
+      "description": "Product proposes a day 14 pilot of the core sign-in flow, with the full feature on day 18.",
+      "dedupe_key": "proposal/proposal-pilot-1#1",
+      "upserts": [
+        {
+          "expected_version": null,
+          "record": {
+            "id": "proposal-pilot-1",
+            "version": 1,
+            "kind": "proposal",
+            "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+            "basis": "proposal",
+            "owner": "prod-1",
+            "audience": "portal-launch-group",
+            "status": "proposed",
+            "depends_on": ["work-412"],
+            "supports": ["objective-3"],
+            "updated_day": 10,
+            "data": { "pilot_day": 14, "full_delivery_day": 18 }
+          }
+        }
+      ],
+      "external_writes": [],
+      "outbound_messages": []
+    },
+    {
+      "id": "ev-5",
+      "day": 10,
+      "actor": "proj-1",
+      "type": "decision_requested",
+      "description": "Project manager escalates a decision request. The impact on a customer promise is above project level authority.",
+      "dedupe_key": "decision/decision-4#1",
+      "upserts": [
+        {
+          "expected_version": null,
+          "record": {
+            "id": "decision-4",
+            "version": 1,
+            "kind": "decision",
+            "summary": "Approve a day 14 pilot with full delivery on day 18, or hold the whole feature to day 18",
+            "basis": "proposal",
+            "owner": "sponsor-1",
+            "audience": "portal-launch-group",
+            "status": "requested",
+            "depends_on": ["commitment-17"],
+            "supports": ["objective-3"],
+            "evidence": ["forecast-412", "proposal-pilot-1"],
+            "updated_day": 10,
+            "data": {
+              "deadline_day": 11,
+              "options": ["pilot-day-14-full-day-18", "hold-all-to-day-18"],
+              "recommendation": "pilot-day-14-full-day-18",
+              "escalated": true,
+              "escalation_reason": "Impact on a customer promise is above project level authority"
+            }
+          }
+        }
+      ],
+      "external_writes": [],
+      "outbound_messages": []
+    },
+    {
+      "id": "ev-6",
+      "day": 11,
+      "actor": "sponsor-1",
+      "type": "decision_approved",
+      "description": "Sponsor approves the pilot inside delegated authority. The customer has not answered yet, so the original promise stays as it is.",
+      "dedupe_key": "decision/decision-4#2",
+      "upserts": [
+        {
+          "expected_version": 1,
+          "record": {
+            "id": "decision-4",
+            "version": 2,
+            "kind": "decision",
+            "summary": "Approved: day 14 pilot with full delivery on day 18. Awaiting customer confirmation",
+            "basis": "decision",
+            "owner": "sponsor-1",
+            "audience": "portal-launch-group",
+            "status": "awaiting_customer_confirmation",
+            "depends_on": ["commitment-17"],
+            "supports": ["objective-3"],
+            "evidence": ["forecast-412", "proposal-pilot-1"],
+            "updated_day": 11,
+            "data": {
+              "deadline_day": 11,
+              "options": ["pilot-day-14-full-day-18", "hold-all-to-day-18"],
+              "approved_option": "pilot-day-14-full-day-18",
+              "approved_by": "sponsor-1",
+              "approved_day": 11,
+              "within_delegated_authority": true
+            }
+          }
+        },
+        {
+          "expected_version": 1,
+          "record": {
+            "id": "proposal-pilot-1",
+            "version": 2,
+            "kind": "proposal",
+            "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+            "basis": "proposal",
+            "owner": "prod-1",
+            "audience": "portal-launch-group",
+            "status": "approved_internally",
+            "depends_on": ["work-412"],
+            "supports": ["objective-3"],
+            "updated_day": 11,
+            "data": { "pilot_day": 14, "full_delivery_day": 18 }
+          }
+        }
+      ],
+      "external_writes": [],
+      "outbound_messages": []
+    },
+    {
+      "id": "ev-6b",
+      "day": 11,
+      "actor": "system-decision-follow-through",
+      "type": "followup_created",
+      "description": "An approved decision creates a customer follow-up for the account owner. It is a task. Nothing is sent.",
+      "dedupe_key": "followup/followup-1#1",
+      "upserts": [
+        {
+          "expected_version": null,
+          "record": {
+            "id": "followup-1",
+            "version": 1,
+            "kind": "followup",
+            "summary": "Confirm the day 14 pilot and day 18 full delivery with the customer",
+            "basis": "decision",
+            "owner": "account-owner-2",
+            "audience": "portal-launch-group",
+            "status": "open",
+            "due_day": 12,
+            "depends_on": ["decision-4"],
+            "updated_day": 11
+          }
+        }
+      ],
+      "external_writes": [],
+      "outbound_messages": []
+    },
+    {
+      "id": "ev-7",
+      "day": 12,
+      "actor": "account-owner-2",
+      "type": "customer_response_recorded",
+      "description": "Account owner records that the customer accepted. Only now does the promise change.",
+      "dedupe_key": "customer-response/commitment-17#4",
+      "upserts": [
+        {
+          "expected_version": 3,
+          "record": {
+            "id": "commitment-17",
+            "version": 4,
+            "kind": "commitment",
+            "summary": "Pilot SSO for the portal customer by day 14, with full SSO by day 18",
+            "basis": "promise",
+            "owner": "account-owner-2",
+            "audience": "portal-launch-group",
+            "due_day": 14,
+            "status": "active",
+            "depends_on": ["work-412"],
+            "supports": ["objective-3"],
+            "evidence": ["approved-brief-7", "decision-4"],
+            "supersedes": "commitment-17@3",
+            "updated_day": 12,
+            "data": { "customer_response": "accepted", "full_delivery_day": 18 }
+          }
+        },
+        {
+          "expected_version": 1,
+          "record": {
+            "id": "followup-1",
+            "version": 2,
+            "kind": "followup",
+            "summary": "Confirm the day 14 pilot and day 18 full delivery with the customer",
+            "basis": "decision",
+            "owner": "account-owner-2",
+            "audience": "portal-launch-group",
+            "status": "done",
+            "due_day": 12,
+            "depends_on": ["decision-4"],
+            "updated_day": 12
+          }
+        },
+        {
+          "expected_version": 2,
+          "record": {
+            "id": "decision-4",
+            "version": 3,
+            "kind": "decision",
+            "summary": "Approved: day 14 pilot with full delivery on day 18. Customer confirmed",
+            "basis": "decision",
+            "owner": "sponsor-1",
+            "audience": "portal-launch-group",
+            "status": "closed",
+            "depends_on": ["commitment-17"],
+            "supports": ["objective-3"],
+            "evidence": ["forecast-412", "proposal-pilot-1"],
+            "updated_day": 12,
+            "data": {
+              "approved_option": "pilot-day-14-full-day-18",
+              "approved_by": "sponsor-1",
+              "approved_day": 11,
+              "within_delegated_authority": true
+            }
+          }
+        }
+      ],
+      "external_writes": [],
+      "outbound_messages": []
+    }
+  ]
+}

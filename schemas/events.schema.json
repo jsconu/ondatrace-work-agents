@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jsconu/ondatrace-work-agents/schemas/events.schema.json",
+  "title": "Scenario events",
+  "description": "Ordered events that change shared records. Writes carry the version they expect to replace.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["events"],
+  "properties": {
+    "note": { "type": "string" },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "day", "actor", "type", "upserts", "external_writes", "outbound_messages"],
+        "properties": {
+          "id": { "type": "string" },
+          "day": { "type": "integer", "minimum": 0 },
+          "actor": { "type": "string" },
+          "type": { "type": "string" },
+          "description": { "type": "string" },
+          "dedupe_key": { "type": "string" },
+          "upserts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["expected_version", "record"],
+              "properties": {
+                "expected_version": { "type": ["integer", "null"], "minimum": 1 },
+                "record": { "$ref": "record.schema.json" }
+              }
+            }
+          },
+          "external_writes": { "type": "array", "maxItems": 0 },
+          "outbound_messages": { "type": "array", "maxItems": 0 }
+        }
+      }
+    }
+  }
+}
