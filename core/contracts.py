@@ -13,7 +13,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
-from .access import audience_members
+from .access import audience_members, covers
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_DIR = ROOT / "schemas"
@@ -78,14 +78,12 @@ def validate_record_set(records, model: dict) -> None:
     for record in items:
         validate_record(record, model)
     for record in items:
-        readers = audience_members(record["audience"], model)
         for field in REF_FIELDS:
             for ref in record.get(field, []):
                 target = by_id.get(ref)
                 if target is None:
                     raise ContractError(f"record {record['id']} {field} points at missing record {ref}")
-                allowed = audience_members(target["audience"], model)
-                if not readers <= allowed:
+                if not covers(record["audience"], target["audience"], model):
                     raise ContractError(
                         f"record {record['id']} {field} points at {ref}, "
                         f"which some of its readers cannot see"
@@ -125,3 +123,35 @@ def commit_record(store: dict, record: dict, expected_version, model: dict) -> d
     updated = dict(store)
     updated[record["id"]] = record
     return updated
+
+
+VERSION_FIELDS = ("version", "supersedes")
+
+
+def write_record(store: dict, draft: dict, model: dict, base_version="current", stamp=None):
+    """Write a record, working out its version. Returns (store, written record or None).
+
+    - A draft identical to the stored record (ignoring version bookkeeping and
+      the `stamp` fields) is a no-op and returns None.
+    - base_version is the version the caller last saw. "current" means "on top
+      of whatever is stored", for writers that just read the store, such as
+      detection. Anything else is checked, so a stale write is refused.
+    - stamp: fields to set on a real write only, such as updated_day.
+    """
+    stamp = stamp or {}
+    current = store.get(draft["id"])
+    record = {k: v for k, v in draft.items() if k not in VERSION_FIELDS}
+    if current is not None:
+        ignore = set(VERSION_FIELDS) | set(stamp)
+        if {k: v for k, v in current.items() if k not in ignore} == {k: v for k, v in record.items() if k not in ignore}:
+            return store, None
+    expected = None if current is None else current["version"]
+    if base_version != "current" and base_version != expected:
+        raise StaleWriteError(f"{draft['id']} is at version {expected}, write expected {base_version}")
+    record.update(stamp)
+    record["version"] = 1 if current is None else current["version"] + 1
+    if current is not None:
+        record["supersedes"] = f"{draft['id']}@{current['version']}"
+    store = commit_record(store, record, expected, model)
+    return store, record
+

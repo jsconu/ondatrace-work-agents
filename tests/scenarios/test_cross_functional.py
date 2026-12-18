@@ -30,7 +30,8 @@ class SharedIntelligence(unittest.TestCase):
                      status="confirmed", about=["work-portal"], updated_day=10,
                      data={"confirmed_day": 10, "full_delivery_day": 18}, audience="personal:eng-1")
         s[source["id"]] = source
-        proposal = propose(source, "eng-1", "launch-org", "Engineering confirms full delivery on day 18", s, MODEL)
+        proposal = propose(source, "eng-1", "launch-org", "Engineering confirms full delivery on day 18", s, MODEL,
+                           include_fields=["confirmed_day", "full_delivery_day"])
         return approve(proposal, "proj-1", {"launch-org": ["proj-1"]})["record"]
 
     def test_row1_shared_engineering_forecast_triggers_a_conflict(self):

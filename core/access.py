@@ -26,6 +26,17 @@ def audience_members(audience: str, model: dict) -> set | None:
     return model["groups"].get(audience)
 
 
+def covers(outer_audience: str, inner_audience: str, model: dict) -> bool:
+    """True if everyone who can read outer can also read inner.
+
+    Fails closed: an audience that doesn't resolve covers nothing and is
+    covered by nothing.
+    """
+    outer = audience_members(outer_audience, model)
+    inner = audience_members(inner_audience, model)
+    return outer is not None and inner is not None and outer <= inner
+
+
 def can_read(identity_id: str, record: dict, model: dict) -> bool:
     members = audience_members(record["audience"], model)
     return members is not None and identity_id in members

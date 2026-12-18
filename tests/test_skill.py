@@ -96,6 +96,10 @@ class PackagedSkill(unittest.TestCase):
         # Refresh after new work arrives and something is finished
         self.hub("add", "--file", str(SOLO / "records-day2.json"), "--today", "2027-01-05")
         self.hub("done", "contoso-billing", "--today", "2027-01-05")
+        self.hub("done", "contoso-billing", "--today", "2027-01-06")
+        records = {r["id"]: r for r in json.loads((self.home / "hub" / "records.json").read_text())}
+        self.assertEqual(records["contoso-billing"]["version"], 2, "marking done twice changes nothing")
+        self.assertEqual(records["contoso-billing"]["updated_date"], "2027-01-05")
         second = self.hub("refresh", "--today", "2027-01-05").stdout
         self.assertIn("Tailspin is unhappy", second)
         what_changed = second.split("## What changed?")[1].split("## ")[0]

@@ -22,21 +22,21 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .access import audience_members, can_read
+from .access import audience_members, can_read, covers
 from .contracts import ContractError, validate_record
 
 REF_FIELDS = ("evidence", "depends_on", "about", "supports")
 
 
 def propose(source: dict, author: str, group: str, summary: str, store: dict, model: dict,
-            shared_id=None, omit_fields=()) -> dict:
+            shared_id=None, include_fields=()) -> dict:
     """Draft a summary of one record for a group. Nothing is written.
 
-    The structured fields (dates, forecasts and the like in `data`) travel with
-    the summary so detection can use the shared copy. The preview lists them,
-    and `omit_fields` keeps any of them back. Links the whole group can't see
-    are left out and listed in `dropped`, so the author sees exactly what will
-    and won't travel.
+    Structured fields (dates, forecasts and the like in `data`) stay behind
+    unless named in `include_fields`, so nothing travels by default. Name the
+    ones detection needs, such as full_delivery_day or sprint_end_date; the
+    preview lists them. Links the whole group can't see are left out and
+    listed in `dropped`, so the author sees exactly what will and won't travel.
     """
     if not can_read(author, source, model):
         raise ContractError("you can only share a record you can read")
@@ -63,7 +63,10 @@ def propose(source: dict, author: str, group: str, summary: str, store: dict, mo
     for field in ("due_day", "due_date", "updated_day", "updated_date"):
         if field in source:
             record[field] = source[field]
-    data = {k: v for k, v in source.get("data", {}).items() if k not in set(omit_fields)}
+    unknown = set(include_fields) - set(source.get("data", {}))
+    if unknown:
+        raise ContractError(f"{source['id']} has no field named {', '.join(sorted(unknown))}")
+    data = {k: v for k, v in source.get("data", {}).items() if k in set(include_fields)}
     if data:
         record["data"] = json.loads(json.dumps(data))
     dropped = []
@@ -71,7 +74,7 @@ def propose(source: dict, author: str, group: str, summary: str, store: dict, mo
         kept = []
         for ref in source.get(field, []):
             target = store.get(ref)
-            if target is not None and readers <= (audience_members(target["audience"], model) or set()):
+            if target is not None and covers(group, target["audience"], model):
                 kept.append(ref)
             else:
                 dropped.append(ref)

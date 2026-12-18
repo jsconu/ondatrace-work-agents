@@ -17,7 +17,8 @@ ticket numbers.
 from __future__ import annotations
 
 from .access import visible_records
-from .graph import approved_proposals, latest_forecast, upstream
+from .graph import APPROVED_DECISION, approved_proposals, depends_closure, latest_forecast, reachable
+from .risk import deadline, describe
 from .profile import active_responsibilities, compose
 
 # (module, record kind) -> action id. The first flagged item in hub order that
@@ -55,23 +56,32 @@ class _Index:
         self.scope = set()
         for resp in active_responsibilities(profile) if profile else []:
             self.scope |= set(resp.get("scope", []))
-        self.mine = {r["id"] for r in records if r["owner"] == identity}
+        self.owned_ids = {r["id"] for r in records if r["owner"] == identity}
         self.approved = approved_proposals(self.by_id)
-        self._up = {}
+        self._reach = {}
 
     def of_kind(self, kind):
         return [r for r in self.records if r["kind"] == kind]
 
-    def up(self, record_id):
-        if record_id not in self._up:
-            self._up[record_id] = upstream(self.by_id, record_id)
-        return self._up[record_id]
+    def reachable(self, record_id):
+        if record_id not in self._reach:
+            self._reach[record_id] = reachable(self.by_id, record_id)
+        return self._reach[record_id]
 
     def in_scope(self, record):
         if record["owner"] == self.identity or record["id"] in self.scope:
             return True
-        reach = self.up(record["id"])
-        return bool(reach & self.scope) or bool(reach & self.mine)
+        reach = self.reachable(record["id"])
+        return bool(reach & self.scope) or bool(reach & self.owned_ids)
+
+    def depends_on_mine(self, record_id):
+        return bool(depends_closure(self.by_id, record_id) & self.owned_ids)
+
+    def shadows_my_record(self, record):
+        """A shared copy of one of my own records, already shown in full."""
+        source = record.get("source", {}).get("id", "")
+        original = self.by_id.get(source[len("record:"):]) if source.startswith("record:") else None
+        return original is not None and original["owner"] == self.identity and record["owner"] == self.identity
 
     def open_conflicts(self):
         return [r for r in self.of_kind("conflict") if r["status"] == "open"]
@@ -80,23 +90,6 @@ class _Index:
         ids = {ref for c in self.open_conflicts() for ref in c.get("about", [])}
         return [r for r in self.of_kind("commitment") if r["id"] in ids and r["status"] == "active"]
 
-    def commitments_on(self, work_id):
-        return [r for r in self.of_kind("commitment")
-                if r["status"] == "active" and work_id in self.chain_of(r["id"])]
-
-    def chain_of(self, record_id):
-        """Work a record depends on at any depth."""
-        out, stack = set(), [record_id]
-        while stack:
-            current = self.by_id.get(stack.pop())
-            for ref in (current or {}).get("depends_on", []):
-                if ref not in out:
-                    out.add(ref)
-                    stack.append(ref)
-        return out
-
-    def forecast_for(self, work_id):
-        return latest_forecast(self.by_id, work_id)
 
 
 def _visible_refs(record, index):
@@ -111,15 +104,20 @@ def _highlights(module, identity, index):
     """Return [(record, reason)] for one module."""
     out = []
     if module == "agile_board":
-        for work in index.of_kind("work_item"):
-            if work["owner"] != identity:
-                continue
-            forecast = index.forecast_for(work["id"])
-            sprint_end = work.get("data", {}).get("sprint_end_day")
-            unconfirmed = forecast is not None and forecast["status"] == "unconfirmed"
-            for commitment in index.commitments_on(work["id"]):
-                if unconfirmed and sprint_end is not None and sprint_end > commitment.get("due_day", sprint_end):
-                    out.append((work, f"Sprint ends day {sprint_end}. A commitment due day {commitment['due_day']} depends on it."))
+        # Read the conflict detection wrote, so the flag can't disagree with it.
+        for conflict in index.open_conflicts():
+            due = conflict.get("data", {}).get("deadline")
+            for detail in conflict.get("data", {}).get("blocking_detail", []):
+                work = index.by_id.get(detail["work"])
+                if work is None or work["owner"] != identity or due is None:
+                    continue
+                if detail["confirmed"]:
+                    lead = f"Confirmed for {describe(detail['delivery'])}."
+                elif isinstance(detail["delivery"], int):
+                    lead = f"Sprint ends {describe(detail['delivery'])}."
+                else:
+                    lead = f"Planned to finish {describe(detail['delivery'])}."
+                out.append((work, f"{lead} A commitment due {describe(due)} depends on it."))
     elif module == "roadmap":
         for commitment in index.at_risk_commitments():
             if not index.in_scope(commitment):
@@ -127,18 +125,20 @@ def _highlights(module, identity, index):
             for ref in commitment.get("depends_on", []):
                 if ref in index.by_id:
                     out.append((index.by_id[ref], "Launch feature is at risk."))
-            out.append((commitment, f"Linked customer need, due day {commitment['due_day']}."))
+            out.append((commitment, f"Linked customer need, due {describe(deadline(commitment))}."))
         for proposal in index.of_kind("proposal"):
             if proposal["owner"] == identity and proposal["id"] in index.approved:
                 out.append((proposal, "Split release."))
     elif module == "ondatrace_today":
-        risky_objectives = set()
+        # Only the objectives an at-risk commitment directly supports. Walking further up
+        # would tie unrelated plans together through a shared parent objective.
+        risky = set()
         for commitment in index.at_risk_commitments():
             if index.in_scope(commitment):
-                risky_objectives |= {commitment["id"]} | index.up(commitment["id"])
+                risky |= {commitment["id"]} | set(commitment.get("supports", []))
         for metric in index.of_kind("metric"):
-            if metric["status"] == "green" and index.in_scope(metric) \
-                    and (index.up(metric["id"]) | {metric["id"]}) & risky_objectives:
+            related = set(metric.get("supports", [])) | set(metric.get("about", []))
+            if metric["status"] == "green" and index.in_scope(metric) and related & risky:
                 out.append((metric, "Plan is green while the evidence conflicts."))
     elif module == "dependency_map":
         for conflict in index.open_conflicts():
@@ -155,10 +155,18 @@ def _highlights(module, identity, index):
             elif decision["status"] == "awaiting_customer_confirmation":
                 out.append((decision, "Awaiting customer confirmation."))
     elif module == "what_changed":
+        covered = set()
         for proposal in index.of_kind("proposal"):
             if proposal["owner"] != identity and proposal["id"] in index.approved \
-                    and index.mine & index.chain_of(proposal["id"]):
+                    and index.depends_on_mine(proposal["id"]):
                 out.append((proposal, "Proposed scope change."))
+                covered.add(index.approved[proposal["id"]])
+        for decision in index.of_kind("decision"):
+            if decision["id"] in covered or decision["owner"] == identity:
+                continue
+            if decision["status"] in APPROVED_DECISION and decision.get("data", {}).get("approved_option") \
+                    and index.depends_on_mine(decision["id"]):
+                out.append((decision, "An approved decision changes the plan for your work."))
     elif module == "waiting_on_others":
         for followup in index.of_kind("followup"):
             if followup["status"] != "open" or followup["owner"] == identity:
@@ -218,7 +226,7 @@ def _plain_items(module, identity, index, since=None):
 def _action_target(module, record, index):
     """The record the action works on. Confirming a date works on the forecast."""
     if module == "agile_board":
-        forecast = index.forecast_for(record["id"])
+        forecast = latest_forecast(index.by_id, record["id"])
         if forecast is not None:
             return forecast["id"]
     return record["id"]
@@ -247,7 +255,7 @@ def build_view(identity: str, profile: dict, store, model: dict, registry: dict,
                 action = {"id": rule, "label": ACTION_LABELS[rule], "target": _action_target(entry["type"], record, index)}
         flagged = {record["id"] for record, _ in found}
         for record in _plain_items(entry["type"], identity, index, since):
-            if record["id"] in flagged:
+            if record["id"] in flagged or index.shadows_my_record(record):
                 continue
             flagged.add(record["id"])
             reason = None

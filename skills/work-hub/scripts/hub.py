@@ -43,7 +43,7 @@ for candidate in (HERE.parent / "lib", HERE.parents[2]):
         break
 
 from core.access import build_model  # noqa: E402
-from core.contracts import ContractError, commit_record, validate_record  # noqa: E402
+from core.contracts import ContractError, validate_record, write_record  # noqa: E402
 from core.detect import detect  # noqa: E402
 from core.sharing import TeamFolder, approve, preview, propose  # noqa: E402
 from core.profile import INTERVIEW_QUESTIONS, apply_edit, interview_gaps, save_profile, validate_profile  # noqa: E402
@@ -165,18 +165,15 @@ def _today(args) -> str:
 
 
 def _upsert(store: dict, draft: dict, profile: dict, model: dict, today: str) -> dict:
+    """Add or change one personal record. Saving the same thing twice changes nothing."""
     record = dict(draft)
     record.setdefault("owner", profile["identity"])
     record.setdefault("basis", "observed")
     record.setdefault("status", "open")
     record["audience"] = f"personal:{profile['identity']}"
-    record["updated_date"] = today
-    current = store.get(record["id"])
-    record["version"] = 1 if current is None else current["version"] + 1
-    if current is not None:
-        record["supersedes"] = f"{record['id']}@{current['version']}"
-    validate_record(record, model)
-    return commit_record(store, record, None if current is None else current["version"], model)
+    validate_record(dict(record, version=1), model)
+    store, _ = write_record(store, record, model, stamp={"updated_date": today})
+    return store
 
 
 def cmd_add(args, folder: Path) -> str:
@@ -198,8 +195,7 @@ def cmd_done(args, folder: Path) -> str:
     profile, store = _load(folder)
     if args.record not in store:
         raise ContractError(f"no record named {args.record}")
-    draft = {k: v for k, v in store[args.record].items() if k not in ("version", "supersedes", "updated_date")}
-    draft["status"] = "done"
+    draft = dict(store[args.record], status="done")
     store = _upsert(store, draft, profile, _model(profile), _today(args))
     _write(folder / "records.json", sorted(store.values(), key=lambda r: r["id"]))
     return f"Marked {args.record} done."
@@ -239,7 +235,8 @@ def cmd_share(args, folder: Path) -> str:
     model = _model(profile, [team])
     team_store = {r["id"]: r for r in _folder(args.team, args.group, model, _members(args.team, args.group)).read(profile["identity"])}
     proposal = propose(store[args.record], profile["identity"], args.group, args.summary,
-                       {**team_store, **store}, model, omit_fields=args.omit or ())
+                       {**team_store, **store}, model, shared_id=f"{profile['identity']}-{args.record}",
+                       include_fields=args.field or ())
     source = store[args.record]
     proposal["record"]["source"] = {"id": f"record:{source['id']}", "revision": str(source["version"])}
     target = Path(args.team) / args.group / "proposals" / profile["identity"] / f"{args.record}.json"
@@ -281,18 +278,18 @@ def _combined(profile: dict, store: dict, folder: Path):
     model = _model(profile, teams)
     me = profile["identity"]
     combined = dict(store)
-    reconcile = []
+    notes = []
     for team in teams:
         tf = _folder(team["path"], team["group"], model, _members(team["path"], team["group"]))
         for record in tf.read(me):
-            source = record.get("source", {}).get("id", "")
-            if source.startswith("record:") and source[len("record:"):] in store:
-                continue  # my own record, already here in full
-            if record["id"] not in combined:
-                combined[record["id"]] = record
+            if record["id"] in combined:
+                notes.append(f"A record from {team['group']} is hidden because one of yours is also named "
+                             f"{record['id']}. Rename yours to see both.")
+                continue
+            combined[record["id"]] = record
         if tf.publisher == me:
-            reconcile += tf.conflicts(me)
-    return combined, model, reconcile
+            notes += [c["question"] for c in tf.conflicts(me)]
+    return combined, model, notes
 
 
 def cmd_refresh(args, folder: Path) -> str:
@@ -301,12 +298,20 @@ def cmd_refresh(args, folder: Path) -> str:
         raise ContractError("confirm the profile before building the hub")
     state = _read(folder / "state.json", {"last_refresh": None})
     since = state.get("last_refresh")
-    combined, model, reconcile = _combined(profile, store, folder)
-    combined, _ = detect(combined, 0, model)
+    combined, model, notes = _combined(profile, store, folder)
+    combined, _ = detect(combined, 0, model, today=_today(args))
     view = build_view(profile["identity"], profile, combined, model, REGISTRY, since=since)
     text = render_hub(view, "Your", profile["title"]).replace("# Your's hub", "# Your hub", 1)
-    if reconcile:
-        text += "\n## Shared edits to reconcile\n\n" + "\n".join(f"- {c['question']}" for c in reconcile) + "\n"
+    me = profile["identity"]
+    for conflict in (r for r in combined.values() if r["kind"] == "conflict" and r["status"] == "open"
+                     and r["audience"] == f"personal:{me}"):
+        others = sorted({combined[w]["owner"] for w in conflict["data"]["blocking"] if combined[w]["owner"] != me})
+        if others:
+            promise = conflict["about"][0]
+            notes.append(f"{promise} depends on work by {', '.join(others)}, who can't see your promise. "
+                         f"Share it with your team so they're told: share {promise} --summary \"...\"")
+    if notes:
+        text += "\n## Needs your attention\n\n" + "\n".join(f"- {n}" for n in notes) + "\n"
     text += f"\nRefreshed {_today(args)}." + (f" Changes shown since {since}." if since else "") + "\n"
     (folder / "hub.md").write_text(text)
     state["last_refresh"] = _today(args)
@@ -331,7 +336,7 @@ def main(argv=None) -> int:
     p.add_argument("--members", required=True); p.add_argument("--publisher", required=True)
     p = sub.add_parser("join"); p.add_argument("--team", required=True); p.add_argument("--group", required=True)
     p = sub.add_parser("share"); p.add_argument("record"); p.add_argument("--team", required=True)
-    p.add_argument("--group", required=True); p.add_argument("--summary", required=True); p.add_argument("--omit", action="append")
+    p.add_argument("--group", required=True); p.add_argument("--summary", required=True); p.add_argument("--field", action="append")
     p = sub.add_parser("pending"); p.add_argument("--team", required=True); p.add_argument("--group", required=True)
     p = sub.add_parser("approve"); p.add_argument("proposal")
     args = parser.parse_args(argv)

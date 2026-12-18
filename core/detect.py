@@ -6,112 +6,73 @@ customer follow-up for each commitment an approved decision touches, and
 closure once the customer's answer is recorded.
 
 Rules:
-- Reason only over what every reader of the result can see. Each conflict is
-  computed from shared_subset(store, commitment audience), so a private
-  forecast can't shape a shared summary, its numbers or its alerts.
-- Follow dependencies through any number of steps, and report every blocker,
-  not just the first.
-- A newer forecast replaces an older one. Nothing replaces a promise: only the
-  commitment's owner changes the commitment.
-- Idempotent: write only when a derived record would actually change.
-- Nothing here writes to an external system or sends a message. Alerts are
-  hub entries, addressed only to people who can read the record.
+- Every derived record is worked out only from records all of its readers can
+  see. A conflict reasons over shared_subset(store, commitment audience),
+  including which decision addresses it. A follow-up or closure is written
+  only when the decision's readers can see the commitment and the other way
+  round. A private record can't change a shared status, id or alert.
+- Dependencies are followed through any number of steps, through work and
+  other commitments, and every blocker is reported.
+- A newer forecast replaces an older one. Nothing replaces a promise.
+- Idempotent: core.contracts.write_record writes only real changes.
+- Nothing here writes to an external system or sends a message. Alerts are hub
+  entries for people who can read the record, marked "act" for people who
+  need to do something and "inform" for people who need to know.
 """
 
 from __future__ import annotations
 
-from .access import can_read
-from .contracts import commit_record
-from .graph import dependency_chain, latest_forecast, shared_subset
+from .access import can_read, covers
+from .contracts import write_record
+from .graph import shared_subset
+from .risk import blockers, deadline, describe
 
 
 def _of_kind(store, kind):
     return sorted((r for r in store.values() if r["kind"] == kind), key=lambda r: r["id"])
 
 
-def _same(a, b):
-    skip = {"version", "updated_day", "supersedes"}
-    return {k: v for k, v in a.items() if k not in skip} == {k: v for k, v in b.items() if k not in skip}
+class _Writer:
+    """Writes derived records and collects alerts for the people they concern."""
+
+    def __init__(self, store, day, model, today=None):
+        self.store, self.model, self.alerts = store, model, []
+        self.stamp = {"updated_day": day, **({"updated_date": today} if today else {})}
+
+    def write(self, draft, act=(), inform=()):
+        self.store, record = write_record(self.store, draft, self.model, stamp=self.stamp)
+        if record is None:
+            return
+        roles = {who: "inform" for who in inform}
+        roles.update({who: "act" for who in act})
+        for who in sorted(roles):
+            if can_read(who, record, self.model):
+                self.alerts.append({"to": who, "record": record["id"], "version": record["version"],
+                                    "status": record["status"], "role": roles[who],
+                                    "day": self.stamp["updated_day"]})
 
 
-def _write(store, draft, day, model, alerts, notify):
-    current = store.get(draft["id"])
-    if current is not None and _same(current, draft):
-        return store
-    record = dict(draft)
-    record["version"] = 1 if current is None else current["version"] + 1
-    record["updated_day"] = day
-    if current is not None:
-        record["supersedes"] = f"{draft['id']}@{current['version']}"
-    store = commit_record(store, record, None if current is None else current["version"], model)
-    for who in sorted(set(notify)):
-        if can_read(who, record, model):
-            alerts.append({"to": who, "record": record["id"], "version": record["version"],
-                           "status": record["status"], "day": day})
-    return store
-
-
-def _deadline(commitment):
-    """Day number or ISO date the promise must hold by."""
-    data = commitment.get("data", {})
-    for value in (data.get("full_delivery_day"), commitment.get("due_day"),
-                  data.get("full_delivery_date"), commitment.get("due_date")):
-        if value is not None:
-            return value
-    return None
-
-
-def _delivery(work, forecast, like):
-    """When work lands, in the same unit as the deadline (day number or date)."""
-    if forecast is not None and forecast["status"] == "confirmed":
-        data, confirmed = forecast.get("data", {}), True
-        keys = ("full_delivery_day",) if isinstance(like, int) else ("full_delivery_date",)
-    else:
-        data, confirmed = work.get("data", {}), False
-        keys = ("sprint_end_day",) if isinstance(like, int) else ("sprint_end_date", "due_date")
-    for key in keys:
-        value = data.get(key, work.get(key) if not confirmed else None)
-        if value is not None and type(value) is type(like):
-            return value, confirmed
-    return None, confirmed
-
-
-def _blockers(shared, commitment):
-    """Every work item, at any depth, that lands after the commitment's deadline."""
-    deadline = _deadline(commitment)
-    if deadline is None:
-        return []
-    found = []
-    for work_id in dependency_chain(shared, commitment["id"]):
-        work = shared[work_id]
-        forecast = latest_forecast(shared, work_id)
-        delivery, confirmed = _delivery(work, forecast, deadline)
-        if delivery is not None and delivery > deadline:
-            found.append({"work": work, "forecast": forecast, "delivery": delivery, "confirmed": confirmed})
-    return found
-
-
-def _conflict_draft(store, commitment, model):
-    shared = shared_subset(store, commitment["audience"], model)
-    blockers = _blockers(shared, commitment)
-    if not blockers:
-        return None, []
-    deadline = _deadline(commitment)
-    worst = max(blockers, key=lambda b: (b["delivery"], b["work"]["id"]))
-    when = (lambda v: f"day {v}") if isinstance(deadline, int) else (lambda v: v)
+def _conflict_draft(shared, commitment):
+    found = blockers(shared, commitment)
+    if not found:
+        return None, [], []
+    due = deadline(commitment)
+    worst = max(found, key=lambda b: (b["delivery"], b["work"]["id"]))
     if worst["confirmed"]:
-        summary = f"Commitment due {when(deadline)} will not hold as promised. Engineering confirms {when(worst['delivery'])}"
-        question = f"Does the customer need full scope by {when(deadline)}, or would a smaller first release work?"
-    else:
-        summary = (f"Commitment due {when(deadline)} may not hold. Its dependency is planned to finish "
-                   f"{when(worst['delivery'])} with no confirmed date") if not isinstance(deadline, int) else (
-                   f"Commitment due day {deadline} may not hold. Its dependency sits in a sprint "
-                   f"ending day {worst['delivery']} with no confirmed date")
+        summary = f"Commitment due {describe(due)} will not hold as promised. Engineering confirms {describe(worst['delivery'])}"
+        question = f"Does the customer need full scope by {describe(due)}, or would a smaller first release work?"
+    elif isinstance(due, int):
+        summary = (f"Commitment due {describe(due)} may not hold. Its dependency sits in a sprint "
+                   f"ending {describe(worst['delivery'])} with no confirmed date")
         question = (f"Has engineering confirmed an earliest feasible date, and does the customer "
-                    f"need full scope by {when(deadline)}?")
-    if len(blockers) > 1:
-        summary += f". {len(blockers)} pieces of work are late"
-    about = [commitment["id"]] + sorted({b["forecast"]["id"] for b in blockers if b["forecast"]})
+                    f"need full scope by {describe(due)}?")
+    else:
+        summary = (f"Commitment due {describe(due)} may not hold. Its dependency is planned to finish "
+                   f"{describe(worst['delivery'])} with no confirmed date")
+        question = (f"Has engineering confirmed an earliest feasible date, and does the customer "
+                    f"need full scope by {describe(due)}?")
+    if len(found) > 1:
+        summary += f". {len(found)} pieces of work are late"
     draft = {
         "id": f"conflict-{commitment['id']}",
         "kind": "conflict",
@@ -120,20 +81,23 @@ def _conflict_draft(store, commitment, model):
         "owner": commitment["owner"],
         "audience": commitment["audience"],
         "status": "open",
-        "about": about,
+        "about": [commitment["id"]] + sorted({b["forecast"]["id"] for b in found if b["forecast"]}),
         "data": {
             "question": question,
             "evidence_quality": "high" if worst["confirmed"] else "low",
-            "blocking": sorted(b["work"]["id"] for b in blockers),
+            "deadline": due,
+            "blocking": sorted(b["work"]["id"] for b in found),
+            "blocking_detail": [{"work": b["work"]["id"], "delivery": b["delivery"], "confirmed": b["confirmed"]}
+                                for b in sorted(found, key=lambda b: b["work"]["id"])],
         },
     }
-    notify = [commitment["owner"]] + [b["work"]["owner"] for b in blockers] \
-        + [b["forecast"]["owner"] for b in blockers if b["forecast"]]
-    return draft, notify
+    act = [commitment["owner"]] + [b["work"]["owner"] for b in found]
+    inform = [b["forecast"]["owner"] for b in found if b["forecast"]]
+    return draft, act, inform
 
 
-def _addressing_decision(store, commitment_id):
-    for decision in _of_kind(store, "decision"):
+def _addressing_decision(shared, commitment_id):
+    for decision in _of_kind(shared, "decision"):
         if commitment_id in decision.get("depends_on", []) and decision["status"] == "awaiting_customer_confirmation":
             return decision
     return None
@@ -143,38 +107,39 @@ def _answered(commitment, decision_id):
     return decision_id in commitment.get("evidence", []) and commitment.get("data", {}).get("customer_response")
 
 
-def detect(store, day, model):
-    """Run every detector once. Returns (store, alerts)."""
-    alerts = []
-
-    for commitment in _of_kind(store, "commitment"):
+def _conflicts(w):
+    for commitment in _of_kind(w.store, "commitment"):
         if commitment["status"] != "active":
             continue
-        conflict_id = f"conflict-{commitment['id']}"
-        draft, notify = _conflict_draft(store, commitment, model)
-        existing = store.get(conflict_id)
+        shared = shared_subset(w.store, commitment["audience"], w.model)
+        draft, act, inform = _conflict_draft(shared, commitment)
+        existing = w.store.get(f"conflict-{commitment['id']}")
         if draft is not None:
-            decision = _addressing_decision(store, commitment["id"])
+            decision = _addressing_decision(shared, commitment["id"])
             if decision is not None:
                 draft["status"] = "addressed"
                 draft["data"]["addressed_by"] = decision["id"]
-                notify = [commitment["owner"]]
-            store = _write(store, draft, day, model, alerts, notify)
+                act, inform = [], [commitment["owner"]]
+            w.write(draft, act, inform)
         elif existing is not None and existing["status"] != "resolved":
             resolved = dict(existing)
             resolved["status"] = "resolved"
-            deadline = _deadline(commitment)
-            resolved["summary"] = f"Commitment due {'day ' if isinstance(deadline, int) else ''}{deadline} is covered by the current forecast"
-            store = _write(store, resolved, day, model, alerts, [commitment["owner"]])
+            resolved["summary"] = f"Commitment due {describe(deadline(commitment))} is covered by the current forecast"
+            w.write(resolved, inform=[commitment["owner"]])
 
-    for decision in _of_kind(store, "decision"):
+
+def _follow_through(w):
+    for decision in _of_kind(w.store, "decision"):
         data = decision.get("data", {})
-        commitments = [store[c] for c in decision.get("depends_on", [])
-                       if c in store and store[c]["kind"] == "commitment"]
+        # Only commitments the decision's readers can see, and whose owners can see the decision.
+        commitments = [w.store[c] for c in decision.get("depends_on", [])
+                       if c in w.store and w.store[c]["kind"] == "commitment"
+                       and covers(decision["audience"], w.store[c]["audience"], w.model)
+                       and can_read(w.store[c]["owner"], decision, w.model)]
         for commitment in commitments:
             followup_id = f"followup-{decision['id']}-{commitment['id']}"
-            if decision["status"] == "awaiting_customer_confirmation" and followup_id not in store:
-                store = _write(store, {
+            if decision["status"] == "awaiting_customer_confirmation" and followup_id not in w.store:
+                w.write({
                     "id": followup_id,
                     "kind": "followup",
                     "summary": f"Confirm with the customer before the promise changes: {decision['summary']}",
@@ -182,18 +147,23 @@ def detect(store, day, model):
                     "owner": commitment["owner"],
                     "audience": decision["audience"],
                     "status": "open",
-                    "due_day": data.get("approved_day", day) + 1,
+                    "due_day": data.get("approved_day", w.stamp["updated_day"]) + 1,
                     "depends_on": [decision["id"]],
-                }, day, model, alerts, [commitment["owner"]])
-            if _answered(commitment, decision["id"]) and followup_id in store and store[followup_id]["status"] != "done":
-                done = dict(store[followup_id])
-                done["status"] = "done"
-                store = _write(store, done, day, model, alerts, [done["owner"], data.get("requested_by", done["owner"])])
+                }, act=[commitment["owner"]])
+            followup = w.store.get(followup_id)
+            if _answered(commitment, decision["id"]) and followup and followup["status"] != "done":
+                w.write(dict(followup, status="done"), inform=[followup["owner"], data.get("requested_by", followup["owner"])])
         if commitments and decision["status"] == "awaiting_customer_confirmation" \
                 and all(_answered(c, decision["id"]) for c in commitments):
-            closed = dict(store[decision["id"]])
             responses = sorted({c["data"]["customer_response"] for c in commitments})
-            closed["status"] = "closed"
+            closed = dict(w.store[decision["id"]], status="closed")
             closed["data"] = dict(closed.get("data", {}), customer_response=responses[0] if len(responses) == 1 else responses)
-            store = _write(store, closed, day, model, alerts, [closed["owner"], data.get("requested_by", closed["owner"])])
-    return store, alerts
+            w.write(closed, inform=[closed["owner"], data.get("requested_by", closed["owner"])])
+
+
+def detect(store, day, model, today=None):
+    """Run every detector once. Returns (store, alerts)."""
+    w = _Writer(store, day, model, today)
+    _conflicts(w)
+    _follow_through(w)
+    return w.store, w.alerts

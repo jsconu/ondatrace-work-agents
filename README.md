@@ -77,15 +77,23 @@ Download `work-hub.skill` from the [latest release](https://github.com/jsconu/on
 - The demo page can't drift from the fixtures. A test fails if it's out of date.
 - Conflicts, customer follow-ups and decision closure are derived by code. The story data holds only what people did.
 - Replaying the whole story twice changes no record and sends no new alert. Alerts reach only people who can read the record.
-- A conflict never links evidence that some of its readers can't see.
+- Every derived record is worked out only from records all of its readers can see. A private forecast or decision can't shape a shared conflict, follow-up, closure or alert. An audience that doesn't resolve covers nothing.
+- Detection follows dependencies through any number of steps, including promises that depend on other promises, and alerts everyone whose work is late. Alerts say whether the person needs to act or just needs to know.
+- Seeing a record isn't the same as being responsible for it. Flags and next steps come only from records inside the objectives or initiatives a person's responsibilities name, or from their own work.
+- An approved decision reaches the engineer whose work it changes, with or without a proposal attached, and creates a follow-up for every customer commitment it touches.
+- The newest forecast for a piece of work wins over older ones.
+- `tests/scenarios/` holds the eleven cross-functional scenarios from an outside engineering review, plus every case its follow-up code review reproduced, on a second synthetic organization.
 - A summary reaches a team folder only after the group's publisher approves it. Links some members can't see are left out, and a source marked no-redistribute can't be proposed.
 - Two edits to the same shared record from the same version are flagged, and neither overwrites the other.
 - In the reference service, revoked, unrelated, other-tenant and operator accounts get no restricted content through reads, lists, counts, search, cached views or queued alerts. "Not found" looks the same for missing and forbidden records, and only a record's owner can change it.
+- Through the packaged skill, an engineer's approved summary lands in a teammate's hub and flags a promise that depends on it. If that promise is private, the hub suggests sharing it; once it's shared, the engineer's hub flags their own late work. Private notes, unapproved proposals and non-members stay out.
+- A shared summary carries no structured fields unless the author names them, and the preview lists every one that travels.
+- Saving the same record twice changes nothing, so versions only move when something actually changed.
 - The packaged skill, unzipped into an empty folder, takes a fresh user from a pasted work sample to a confirmed profile and a hub. New work and finished items show up on the next refresh, and layout edits survive.
 
 ## Limits worth knowing
 
-Change detection covers one pattern so far: a promise that depends on work whose forecast or sprint lands after the promised day. It reads the shared records only; nothing pulls from a real ticket system yet. The access rules are an in-memory model of the design, not a security boundary. The demo page bundles all five precomputed views, so its source shows everything. It demonstrates what each person would see, not how access is enforced. `core/service.py` is a reference model of the boundary a hosted service needs, written so the tests have something to attack. It has no network, no real authentication and no storage. The plan also calls for checking whether the Delivery Agents service and its MCP integration can be reused before building another backend; that review hasn't happened yet.
+Change detection covers one pattern so far: a promise that depends, at any depth, on work whose forecast or planned finish lands after the promised date. Resource contention, contradictory decisions, ownership gaps and the other patterns in the outside review aren't built yet. Nothing pulls from a real ticket system. The access rules are an in-memory model of the design, not a security boundary. The demo page bundles all five precomputed views, so its source shows everything. It demonstrates what each person would see, not how access is enforced. `core/service.py` is a reference model of the boundary a hosted service needs, written so the tests have something to attack. It has no network, no real authentication and no storage. The plan also calls for checking whether the Delivery Agents service and its MCP integration can be reused before building another backend; that review hasn't happened yet.
 
 ## Build order
 

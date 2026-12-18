@@ -11,17 +11,10 @@ what some of them can't see.
 
 from __future__ import annotations
 
-from .access import audience_members
+from .access import covers
 
 LINKS = ("depends_on", "supports", "about", "evidence")
 APPROVED_DECISION = {"approved", "awaiting_customer_confirmation", "closed"}
-
-
-def covers(outer_audience: str, inner_audience: str, model: dict) -> bool:
-    """True if everyone who can read outer can also read inner."""
-    outer = audience_members(outer_audience, model) or set()
-    inner = audience_members(inner_audience, model)
-    return inner is not None and outer <= inner
 
 
 def shared_subset(store: dict, audience: str, model: dict) -> dict:
@@ -29,30 +22,33 @@ def shared_subset(store: dict, audience: str, model: dict) -> dict:
     return {rid: r for rid, r in store.items() if covers(audience, r["audience"], model)}
 
 
-def refs(record: dict, fields=LINKS) -> list:
-    out = []
-    for field in fields:
-        out += record.get(field, [])
-    return out
-
-
-def upstream(store: dict, record_id: str, fields=("depends_on", "supports", "about")) -> set:
-    """Every record reachable by following links forward. Excludes the start."""
+def reachable(store: dict, record_id: str, fields=("depends_on", "supports", "about")) -> set:
+    """Every record reachable by following links forward. Excludes the start. Safe on cycles."""
     seen, stack = set(), [record_id]
     while stack:
         current = store.get(stack.pop())
         if current is None:
             continue
-        for ref in refs(current, fields):
-            if ref not in seen and ref in store:
-                seen.add(ref)
-                stack.append(ref)
+        for field in fields:
+            for ref in current.get(field, []):
+                if ref not in seen and ref in store:
+                    seen.add(ref)
+                    stack.append(ref)
     seen.discard(record_id)
     return seen
 
 
+def depends_closure(store: dict, record_id: str) -> set:
+    """Everything a record depends on, at any depth."""
+    return reachable(store, record_id, ("depends_on",))
+
+
 def dependency_chain(store: dict, record_id: str) -> list:
-    """Work items a record depends on, directly or through other work, nearest first."""
+    """Work items a record depends on at any depth, nearest first.
+
+    Follows depends_on through any kind of record, so a promise that depends
+    on another promise still reaches the work underneath it.
+    """
     order, seen, queue = [], {record_id}, [record_id]
     while queue:
         current = store.get(queue.pop(0))
@@ -63,9 +59,9 @@ def dependency_chain(store: dict, record_id: str) -> list:
             if ref in seen or target is None:
                 continue
             seen.add(ref)
+            queue.append(ref)
             if target["kind"] == "work_item":
                 order.append(ref)
-                queue.append(ref)
     return order
 
 

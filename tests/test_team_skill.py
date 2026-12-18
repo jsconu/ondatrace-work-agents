@@ -69,7 +69,7 @@ class TeamThroughTheSkill(unittest.TestCase):
         self.hub("proj-1", "add", "--file", "-", stdin=json.dumps([{
             "id": "launch-promise", "kind": "commitment", "basis": "promise", "status": "active",
             "summary": "Customer launch", "due_date": "2027-02-10",
-            "depends_on": ["work-api-shared"], "supports": ["objective-launch"]}]))
+            "depends_on": ["eng-1-work-api"], "supports": ["objective-launch"]}]))
 
         # The engineer has a work item and a private note
         self.hub("eng-1", "add", "--file", "-", stdin=json.dumps([
@@ -80,7 +80,8 @@ class TeamThroughTheSkill(unittest.TestCase):
         before = self.hub("proj-1", "refresh").stdout
         self.assertNotIn("Public API", before)
 
-        shared = self.hub("eng-1", "share", "work-api", *team, "--summary", "Public API, sprint ends Feb 20").stdout
+        shared = self.hub("eng-1", "share", "work-api", *team, "--summary", "Public API, sprint ends Feb 20",
+                          "--field", "sprint_end_date").stdout
         self.assertIn("Nothing is shared until a publisher", shared)
         self.assertIn("sprint_end_date=2027-02-20", shared)
         self.assertNotIn("Public API", self.hub("proj-1", "refresh").stdout, "not before approval")
@@ -95,17 +96,26 @@ class TeamThroughTheSkill(unittest.TestCase):
         self.assertIn("**Next step:** Verify the forecast", after)
         self.assertIn("Commitment due 2027-02-10 may not hold", after)
         self.assertIn("2027-02-20", after)
+        self.assertIn("depends on work by eng-1, who can't see your promise", after)
 
         engineer = self.hub("eng-1", "refresh").stdout
-        self.assertEqual(engineer.count("Public API"), 1, "the engineer's own record isn't shown twice")
+        self.assertEqual(engineer.count("Public API, sprint ends Feb 20"), 0, "the shared copy of my own record isn't listed again")
+
+        everything_shared = "\n".join(p.read_text() for p in self.team.rglob("*.json")).lower()
+        self.assertNotIn("vendor contract", everything_shared)
+        self.assertNotIn("customer launch", everything_shared, "the project manager's promise stayed personal")
+
+        # Once the promise is shared too, the engineer whose work blocks it is told
+        out = self.hub("proj-1", "share", "launch-promise", *team, "--summary", "Customer launch on Feb 10").stdout
+        self.hub("proj-1", "approve", out.strip().splitlines()[-1].split(": ", 1)[1])
+        engineer = self.hub("eng-1", "refresh").stdout
+        self.assertIn("**Next step:** Confirm the earliest feasible date", engineer)
+        self.assertIn("Planned to finish 2027-02-20. A commitment due 2027-02-10 depends on it.", engineer)
 
         outsider = self.hub("outsider-1", "refresh").stdout
         self.assertNotIn("Public API", outsider)
         self.assertNotIn("launch", outsider.lower())
 
-        everything_shared = "\n".join(p.read_text() for p in self.team.rglob("*.json")).lower()
-        self.assertNotIn("vendor contract", everything_shared)
-        self.assertNotIn("customer launch", everything_shared, "the project manager's promise stayed personal")
 
     def test_updating_a_shared_record_applies_on_top_of_the_current_version(self):
         team = ["--team", str(self.team), "--group", "launch"]
@@ -118,7 +128,7 @@ class TeamThroughTheSkill(unittest.TestCase):
             out = self.hub("eng-1", "share", "work-api", *team, "--summary", summary).stdout
             self.hub("proj-1", "approve", out.strip().splitlines()[-1].split(": ", 1)[1])
         index = json.loads((self.team / "launch" / "index.json").read_text())
-        self.assertEqual(index["records"]["work-api-shared"]["version"], 2)
+        self.assertEqual(index["records"]["eng-1-work-api"]["version"], 2)
         self.assertEqual(index["conflicts"], [])
 
 
