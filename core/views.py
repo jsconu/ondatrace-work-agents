@@ -4,11 +4,9 @@ Access is applied first: every rule works on visible records only, so a
 highlight, a count or an action can never point at something the viewer can't
 see.
 
-Responsibility is applied second. Seeing a record is not the same as being
-responsible for it. A record is in someone's scope when they own it, when it
-is one of the objectives or initiatives their responsibilities name, when it
-links (at any depth) to one of those, or when it depends on work they own.
-Flags and actions come only from records in scope.
+Each specialist module uses the responsibilities that selected it. Shared
+feeds span responsibilities. A dependency may explain why a release is at
+risk without making the dependency owner responsible for that release.
 
 The rules read record kinds, links and statuses, never company names or
 ticket numbers.
@@ -49,13 +47,17 @@ DONE = {"done", "closed", "resolved", "cancelled", "superseded"}
 class _Index:
     """Lookups over the visible records, plus the viewer's scope."""
 
-    def __init__(self, records, identity, profile):
+    def __init__(self, records, identity, profile, registry):
         self.by_id = {r["id"]: r for r in records}
         self.records = records
         self.identity = identity
         self.scope = set()
-        for resp in active_responsibilities(profile) if profile else []:
-            self.scope |= set(resp.get("scope", []))
+        self.module_scopes = {}
+        for resp in active_responsibilities(profile):
+            scope = set(resp.get("scope", []))
+            self.scope.update(scope)
+            for module in registry["signals"][resp["signal"]]["modules"]:
+                self.module_scopes.setdefault(module, set()).update(scope)
         self.owned_ids = {r["id"] for r in records if r["owner"] == identity}
         self.approved = approved_proposals(self.by_id)
         self._reach = {}
@@ -68,7 +70,23 @@ class _Index:
             self._reach[record_id] = reachable(self.by_id, record_id)
         return self._reach[record_id]
 
-    def in_scope(self, record):
+    def in_scope(self, record, module):
+        # A dependency can affect another team without transferring ownership
+        # of that team's release. Use the module's own assignment links first.
+        # Unscoped modules fall back to personal work. The change feed spans roles.
+        if module not in ("what_changed", "waiting_on_others") and self.scope:
+            scope = self.module_scopes.get(module, set())
+            if not scope:
+                return record["owner"] == self.identity
+            if record["id"] in scope:
+                return True
+            assignments = reachable(self.by_id, record["id"], ("supports", "about"))
+            if assignments & scope:
+                return True
+            if assignments or record["id"] in self.scope:
+                return False
+            return record["owner"] == self.identity or bool(depends_closure(self.by_id, record["id"]) & scope)
+
         if record["owner"] == self.identity or record["id"] in self.scope:
             return True
         reach = self.reachable(record["id"])
@@ -120,30 +138,32 @@ def _highlights(module, identity, index):
                 out.append((work, f"{lead} A commitment due {describe(due)} depends on it."))
     elif module == "roadmap":
         for commitment in index.at_risk_commitments():
-            if not index.in_scope(commitment):
+            if not index.in_scope(commitment, module):
                 continue
             for ref in commitment.get("depends_on", []):
                 if ref in index.by_id:
                     out.append((index.by_id[ref], "Launch feature is at risk."))
             out.append((commitment, f"Linked customer need, due {describe(deadline(commitment))}."))
         for proposal in index.of_kind("proposal"):
-            if proposal["owner"] == identity and proposal["id"] in index.approved:
+            if proposal["owner"] == identity and proposal["id"] in index.approved and index.in_scope(proposal, module):
                 out.append((proposal, "Split release."))
     elif module == "ondatrace_today":
         # Only the objectives an at-risk commitment directly supports. Walking further up
         # would tie unrelated plans together through a shared parent objective.
         risky = set()
         for commitment in index.at_risk_commitments():
-            if index.in_scope(commitment):
+            if index.in_scope(commitment, module):
                 risky |= {commitment["id"]} | set(commitment.get("supports", []))
         for metric in index.of_kind("metric"):
             related = set(metric.get("supports", [])) | set(metric.get("about", []))
-            if metric["status"] == "green" and index.in_scope(metric) and related & risky:
+            if metric["status"] == "green" and index.in_scope(metric, module) and related & risky:
                 out.append((metric, "Plan is green while the evidence conflicts."))
     elif module == "dependency_map":
         for conflict in index.open_conflicts():
-            about = [index.by_id[r] for r in conflict.get("about", []) if r in index.by_id]
-            if conflict.get("data", {}).get("question") and any(index.in_scope(r) for r in about):
+            # Forecasts are evidence. Route the question by the promise at risk.
+            about = [index.by_id[r] for r in conflict.get("about", [])
+                     if r in index.by_id and index.by_id[r]["kind"] == "commitment"]
+            if conflict.get("data", {}).get("question") and any(index.in_scope(r, module) for r in about):
                 out.append((conflict, "Open conflict with an owner and a question."))
     elif module == "decisions_due":
         for decision in index.of_kind("decision"):
@@ -207,17 +227,18 @@ def _plain_items(module, identity, index, since=None):
         return sorted((r for r in index.records if r["kind"] in ("followup", "commitment")
                        and r["owner"] == identity and open_(r) and not r.get("data", {}).get("waiting_on")), key=_due_key)
     if module == "waiting_on_others":
-        return sorted((r for r in index.records if r.get("data", {}).get("waiting_on") and open_(r)), key=_due_key)
+        return sorted((r for r in index.records if r.get("data", {}).get("waiting_on")
+                       and open_(r) and index.in_scope(r, module)), key=_due_key)
     if module == "what_changed":
-        return [r for r in index.records if _changed_since(r, since) and index.in_scope(r)]
+        return [r for r in index.records if _changed_since(r, since) and index.in_scope(r, module)]
     if module == "kpi_exceptions":
-        return [r for r in index.of_kind("metric") if r["status"] in ("red", "amber") and index.in_scope(r)]
+        return [r for r in index.of_kind("metric") if r["status"] in ("red", "amber") and index.in_scope(r, module)]
     if module == "roadmap":
-        return [r for r in index.of_kind("work_item") + index.of_kind("proposal") if index.in_scope(r)]
+        return [r for r in index.of_kind("work_item") + index.of_kind("proposal") if index.in_scope(r, module)]
     if module == "decision_log":
-        return [r for r in index.of_kind("decision") if index.in_scope(r)]
+        return [r for r in index.of_kind("decision") if index.in_scope(r, module)]
     if module == "dependency_map":
-        return [r for r in index.of_kind("commitment") if r.get("depends_on") and index.in_scope(r)]
+        return [r for r in index.of_kind("commitment") if r.get("depends_on") and index.in_scope(r, module)]
     if module == "decisions_due":
         return [r for r in index.of_kind("decision") if r["owner"] == identity and r["status"] == "requested"]
     return []
@@ -235,11 +256,12 @@ def _action_target(module, record, index):
 def build_view(identity: str, profile: dict, store, model: dict, registry: dict, since=None) -> dict:
     """The hub view model for one identity at one moment."""
     visible = visible_records(identity, store, model)
-    index = _Index(visible, identity, profile)
+    layout = compose(profile, registry)
+    index = _Index(visible, identity, profile, registry)
     modules = []
     highlights = []
     action = None
-    for entry in compose(profile, registry):
+    for entry in layout:
         found = _highlights(entry["type"], identity, index)
         items = []
         for record, reason in found:
