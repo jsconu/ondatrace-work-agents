@@ -49,6 +49,7 @@ class PackagedSkill(unittest.TestCase):
         self.assertIn("work-hub/SKILL.md", self.names)
         self.assertIn("work-hub/scripts/hub.py", self.names)
         self.assertIn("work-hub/lib/schemas/record.schema.json", self.names)
+        self.assertIn("work-hub/LICENSE", self.names)
         self.assertFalse([n for n in self.names if "examples/" in n or "tests/" in n or "demo" in n])
 
     def test_skill_frontmatter(self):

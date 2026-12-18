@@ -56,7 +56,7 @@ Open `demo/index.html` in a browser to switch between the five people and step t
 
 ## Try the skill yourself
 
-Build the package with `python scripts/package_skill.py`, then add `dist/work-hub.skill` to your assistant as a skill. Paste a description of your week and ask for a work hub. It runs on its own, with no account, connector or shared folder. `examples/solo/` shows a fictional customer success manager going through it.
+Download `work-hub.skill` from the [latest release](https://github.com/jsconu/ondatrace-work-agents/releases/latest), or build it yourself with `python scripts/package_skill.py`. Then add it to your assistant as a skill. Paste a description of your week and ask for a work hub. It runs on its own, with no account, connector or shared folder. `examples/solo/` shows a fictional customer success manager going through it.
 
 ## What the tests check so far
 
@@ -94,3 +94,9 @@ The plan lists eight issues in build order. All eight issues in the plan have a 
 ## Contributing a new occupation
 
 Submit a fictional week of work, the modules you'd expect, one surprising exception, and one thing the person must never see. Show that the existing modules fall short before proposing a new one.
+
+## License
+
+Ondatrace Work Agents is free and open source under the [GNU Affero General Public License v3.0](LICENSE), the same license as [Ondatrace Delivery Agents](https://github.com/jsconu/ondatrace-delivery-agents). You can use, change and share it. If you run a changed version as a service for other people, you have to offer them your source code too.
+
+Copyright (C) 2026 Justin Scoville.

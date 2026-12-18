@@ -27,7 +27,7 @@ def build(out: Path) -> Path:
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.write(skill / "SKILL.md", "work-hub/SKILL.md")
         zf.write(skill / "scripts" / "hub.py", "work-hub/scripts/hub.py")
-        zf.write(ROOT / "LICENSE", "work-hub/LICENSE") if (ROOT / "LICENSE").exists() else None
+        zf.write(ROOT / "LICENSE", "work-hub/LICENSE")
         for folder, names in LIB_PARTS.items():
             files = [ROOT / folder / n for n in names] if names else sorted((ROOT / folder).glob("*.json"))
             for path in files:
