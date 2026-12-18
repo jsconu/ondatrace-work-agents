@@ -190,3 +190,25 @@ class ViewsAndWorkspace(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Leftovers(unittest.TestCase):
+    def test_follow_ups_use_dates_when_the_decision_has_one(self):
+        decision = rec("decision-d", "decision", "sponsor-1", "Approved", basis="decision",
+                       status="awaiting_customer_confirmation", depends_on=["commitment-a"],
+                       data={"approved_option": "pilot", "approved_date": "2027-01-31"})
+        out, _ = detect(store(extra=[decision]), 10, MODEL)
+        followup = out["followup-decision-d-commitment-a"]
+        self.assertEqual(followup["due_date"], "2027-02-01")
+        self.assertNotIn("due_day", followup)
+
+    def test_every_derived_record_is_marked(self):
+        s, _ = detect(store(extra=[work("w-1", "eng-1", "Expense report export"),
+                                   work("w-2", "eng-2", "Export of expense reports")]), 10, MODEL)
+        self.assertEqual(s["conflict-commitment-a"]["data"]["derived_by"], "detect")
+        self.assertEqual(s["duplicate-work-w-1-w-2"]["data"]["derived_by"], "detectors")
+        self.assertNotIn("derived_by", s["commitment-a"].get("data", {}))
+
+    def test_every_module_with_flags_has_one_rule(self):
+        from core.views import FLAG_RULES
+        self.assertLessEqual(set(FLAG_RULES), set(REGISTRY["modules"]))

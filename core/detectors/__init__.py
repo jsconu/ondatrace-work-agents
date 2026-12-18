@@ -68,6 +68,17 @@ def _audiences(store, model):
     return sorted(found, key=lambda a: (-len(audience_members(a, model)), a))
 
 
+def resolve_missing(writer, produced, belongs):
+    """Mark open records this code owns, but didn't produce this run, as resolved.
+
+    belongs(record) says whether a record is one of ours. Used by the detector
+    framework and by detection's own derived records, so there is one cleanup.
+    """
+    for record in list(writer.store.values()):
+        if record["status"] == "open" and record["id"] not in produced and belongs(record):
+            writer.write(dict(record, status="resolved"), inform=[record["owner"]])
+
+
 def is_finding(record, patterns):
     """Only records this framework wrote: a known pattern, the marker, and a matching id."""
     data = record.get("data", {})
@@ -114,9 +125,7 @@ def run(writer, detectors):
             "about": sorted(set(finding.inputs)),
             "data": data,
         }, finding.act, finding.inform)
-    for record in list(writer.store.values()):
-        if is_finding(record, patterns) and record["id"] not in produced and record["status"] == "open":
-            writer.write(dict(record, status="resolved"), inform=[record["owner"]])
+    resolve_missing(writer, produced, lambda r: is_finding(r, patterns))
 
 
 def pattern(name):

@@ -134,91 +134,133 @@ def _visible_refs(record, index):
     return sorted({ref for ref in refs if ref != record["id"]})
 
 
+def _flag_agile_board(identity, index):
+    module, out = "agile_board", []
+    # Read the conflict detection wrote, so the flag can't disagree with it.
+    for conflict in index.open_conflicts():
+        due = conflict.get("data", {}).get("deadline")
+        for detail in conflict.get("data", {}).get("blocking_detail", []):
+            work = index.by_id.get(detail["work"])
+            if work is None or work["owner"] != identity or due is None:
+                continue
+            lead = finish_phrase(detail["delivery"], detail["confirmed"]) + "."
+            out.append((work, f"{lead} A commitment due {describe(due)} depends on it."))
+    # A promise owner outside my team may have opted in to telling me.
+    flagged = {record["id"] for record, _ in out}
+    for notice in index.of_kind("risk"):
+        data = notice.get("data", {})
+        if data.get("pattern") != "dependency-notice":
+            continue
+        work = index.by_id.get(data.get("work"))
+        if notice["status"] == "open" and work is not None \
+                and work["owner"] == identity and work["id"] not in flagged:
+            flagged.add(work["id"])
+            out.append((work, f"Needed by {describe(data['needed_by'])} for work that depends on it. "
+                              f"Contact {data['contact']}."))
+    return out
+
+
+def _flag_roadmap(identity, index):
+    module, out = "roadmap", []
+    for commitment in index.at_risk_commitments():
+        if not index.in_scope(commitment, module):
+            continue
+        for ref in commitment.get("depends_on", []):
+            if ref in index.by_id:
+                out.append((index.by_id[ref], "Launch feature is at risk."))
+        out.append((commitment, f"Linked customer need, due {describe(deadline(commitment))}."))
+    for proposal in index.of_kind("proposal"):
+        if proposal["owner"] == identity and proposal["id"] in index.approved and index.in_scope(proposal, module):
+            out.append((proposal, "Split release."))
+    return out
+
+
+def _flag_ondatrace_today(identity, index):
+    module, out = "ondatrace_today", []
+    # Only the objectives an at-risk commitment directly supports. Walking further up
+    # would tie unrelated plans together through a shared parent objective.
+    risky = set()
+    for commitment in index.at_risk_commitments():
+        if index.in_scope(commitment, module):
+            risky |= {commitment["id"]} | set(commitment.get("supports", []))
+    for metric in index.of_kind("metric"):
+        related = set(metric.get("supports", [])) | set(metric.get("about", []))
+        if metric["status"] == "green" and index.in_scope(metric, module) and related & risky:
+            out.append((metric, "Plan is green while the evidence conflicts."))
+    return out
+
+
+def _flag_dependency_map(identity, index):
+    module, out = "dependency_map", []
+    for conflict in index.open_conflicts():
+        # Forecasts are evidence. Route the question by the promise at risk.
+        about = [index.by_id[r] for r in conflict.get("about", [])
+                 if r in index.by_id and index.by_id[r]["kind"] == "commitment"]
+        if conflict.get("data", {}).get("question") and any(index.in_scope(r, module) for r in about):
+            out.append((conflict, "Open conflict with an owner and a question."))
+    return out
+
+
+def _flag_decisions_due(identity, index):
+    module, out = "decisions_due", []
+    for decision in index.of_kind("decision"):
+        if decision["owner"] != identity:
+            continue
+        data = decision.get("data", {})
+        if decision["status"] == "requested" and data.get("escalated"):
+            out.append((decision, f"Escalated. Decision needed by day {data['deadline_day']}."))
+        elif decision["status"] == "awaiting_customer_confirmation":
+            out.append((decision, "Awaiting customer confirmation."))
+    return out
+
+
+def _flag_what_changed(identity, index):
+    module, out = "what_changed", []
+    covered = set()
+    for proposal in index.of_kind("proposal"):
+        if proposal["owner"] != identity and proposal["id"] in index.approved \
+                and index.depends_on_mine(proposal["id"]):
+            out.append((proposal, "Proposed scope change."))
+            covered.add(index.approved[proposal["id"]])
+    for decision in index.of_kind("decision"):
+        if decision["id"] in covered or decision["owner"] == identity:
+            continue
+        if decision["status"] in APPROVED_DECISION and decision.get("data", {}).get("approved_option") \
+                and index.depends_on_mine(decision["id"]):
+            out.append((decision, "An approved decision changes the plan for your work."))
+    return out
+
+
+def _flag_waiting_on_others(identity, index):
+    module, out = "waiting_on_others", []
+    for followup in index.of_kind("followup"):
+        if followup["status"] != "open" or followup["owner"] == identity:
+            continue
+        for ref in followup.get("depends_on", []):
+            decision = index.by_id.get(ref)
+            if decision and decision.get("data", {}).get("requested_by") == identity:
+                out.append((followup, "Customer follow-up."))
+    return out
+
+
+# One flag rule per module. A module without a rule never flags anything; it
+# only lists items. Adding a module means adding one function here and one
+# entry in modules/registry.json, not another branch in a growing chain.
+FLAG_RULES = {
+    "agile_board": _flag_agile_board,
+    "roadmap": _flag_roadmap,
+    "ondatrace_today": _flag_ondatrace_today,
+    "dependency_map": _flag_dependency_map,
+    "decisions_due": _flag_decisions_due,
+    "what_changed": _flag_what_changed,
+    "waiting_on_others": _flag_waiting_on_others,
+}
+
+
 def _highlights(module, identity, index):
     """Return [(record, reason)] for one module."""
-    out = []
-    if module == "agile_board":
-        # Read the conflict detection wrote, so the flag can't disagree with it.
-        for conflict in index.open_conflicts():
-            due = conflict.get("data", {}).get("deadline")
-            for detail in conflict.get("data", {}).get("blocking_detail", []):
-                work = index.by_id.get(detail["work"])
-                if work is None or work["owner"] != identity or due is None:
-                    continue
-                lead = finish_phrase(detail["delivery"], detail["confirmed"]) + "."
-                out.append((work, f"{lead} A commitment due {describe(due)} depends on it."))
-        # A promise owner outside my team may have opted in to telling me.
-        flagged = {record["id"] for record, _ in out}
-        for notice in index.of_kind("risk"):
-            data = notice.get("data", {})
-            if data.get("pattern") != "dependency-notice":
-                continue
-            work = index.by_id.get(data.get("work"))
-            if notice["status"] == "open" and work is not None \
-                    and work["owner"] == identity and work["id"] not in flagged:
-                flagged.add(work["id"])
-                out.append((work, f"Needed by {describe(data['needed_by'])} for work that depends on it. "
-                                  f"Contact {data['contact']}."))
-    elif module == "roadmap":
-        for commitment in index.at_risk_commitments():
-            if not index.in_scope(commitment, module):
-                continue
-            for ref in commitment.get("depends_on", []):
-                if ref in index.by_id:
-                    out.append((index.by_id[ref], "Launch feature is at risk."))
-            out.append((commitment, f"Linked customer need, due {describe(deadline(commitment))}."))
-        for proposal in index.of_kind("proposal"):
-            if proposal["owner"] == identity and proposal["id"] in index.approved and index.in_scope(proposal, module):
-                out.append((proposal, "Split release."))
-    elif module == "ondatrace_today":
-        # Only the objectives an at-risk commitment directly supports. Walking further up
-        # would tie unrelated plans together through a shared parent objective.
-        risky = set()
-        for commitment in index.at_risk_commitments():
-            if index.in_scope(commitment, module):
-                risky |= {commitment["id"]} | set(commitment.get("supports", []))
-        for metric in index.of_kind("metric"):
-            related = set(metric.get("supports", [])) | set(metric.get("about", []))
-            if metric["status"] == "green" and index.in_scope(metric, module) and related & risky:
-                out.append((metric, "Plan is green while the evidence conflicts."))
-    elif module == "dependency_map":
-        for conflict in index.open_conflicts():
-            # Forecasts are evidence. Route the question by the promise at risk.
-            about = [index.by_id[r] for r in conflict.get("about", [])
-                     if r in index.by_id and index.by_id[r]["kind"] == "commitment"]
-            if conflict.get("data", {}).get("question") and any(index.in_scope(r, module) for r in about):
-                out.append((conflict, "Open conflict with an owner and a question."))
-    elif module == "decisions_due":
-        for decision in index.of_kind("decision"):
-            if decision["owner"] != identity:
-                continue
-            data = decision.get("data", {})
-            if decision["status"] == "requested" and data.get("escalated"):
-                out.append((decision, f"Escalated. Decision needed by day {data['deadline_day']}."))
-            elif decision["status"] == "awaiting_customer_confirmation":
-                out.append((decision, "Awaiting customer confirmation."))
-    elif module == "what_changed":
-        covered = set()
-        for proposal in index.of_kind("proposal"):
-            if proposal["owner"] != identity and proposal["id"] in index.approved \
-                    and index.depends_on_mine(proposal["id"]):
-                out.append((proposal, "Proposed scope change."))
-                covered.add(index.approved[proposal["id"]])
-        for decision in index.of_kind("decision"):
-            if decision["id"] in covered or decision["owner"] == identity:
-                continue
-            if decision["status"] in APPROVED_DECISION and decision.get("data", {}).get("approved_option") \
-                    and index.depends_on_mine(decision["id"]):
-                out.append((decision, "An approved decision changes the plan for your work."))
-    elif module == "waiting_on_others":
-        for followup in index.of_kind("followup"):
-            if followup["status"] != "open" or followup["owner"] == identity:
-                continue
-            for ref in followup.get("depends_on", []):
-                decision = index.by_id.get(ref)
-                if decision and decision.get("data", {}).get("requested_by") == identity:
-                    out.append((followup, "Customer follow-up."))
-    return out
+    rule = FLAG_RULES.get(module)
+    return rule(identity, index) if rule else []
 
 
 def _due_key(record):

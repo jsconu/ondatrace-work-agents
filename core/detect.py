@@ -15,6 +15,9 @@ Rules:
   other commitments, and every blocker is reported.
 - A newer forecast replaces an older one. Nothing replaces a promise.
 - Idempotent: core.contracts.write_record writes only real changes.
+- Every record detection derives carries data.derived_by ("detect" here,
+  "detectors" for the pattern library), so derived records are easy to tell
+  from people's own and only derived records are ever cleaned up.
 - Nothing here writes to an external system or sends a message. Alerts are hub
   entries for people who can read the record, marked "act" for people who
   need to do something and "inform" for people who need to know.
@@ -22,9 +25,11 @@ Rules:
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 from .access import can_read, covers
 from .contracts import write_record
-from .detectors import ALL, run as run_detectors
+from .detectors import ALL, resolve_missing, run as run_detectors
 from .graph import depends_closure, shared_subset
 from .risk import blockers, deadline, describe, finish_phrase
 
@@ -86,6 +91,7 @@ def _conflict_draft(shared, commitment):
         "status": "open",
         "about": [commitment["id"]] + sorted({b["forecast"]["id"] for b in found if b["forecast"]}),
         "data": {
+            "derived_by": "detect",
             "question": question,
             "evidence_quality": "high" if worst["confirmed"] else "low",
             "deadline": due,
@@ -105,6 +111,15 @@ def _addressing_decision(shared, commitment_id):
         if commitment_id in decision.get("depends_on", []) and decision["status"] == "awaiting_customer_confirmation":
             return decision
     return None
+
+
+def _follow_up_due(decision_data, stamp):
+    """The day after approval, as a date in date-based hubs and a day number otherwise."""
+    if decision_data.get("approved_date"):
+        return {"due_date": (date.fromisoformat(decision_data["approved_date"]) + timedelta(days=1)).isoformat()}
+    if stamp.get("updated_date") and "approved_day" not in decision_data:
+        return {"due_date": (date.fromisoformat(stamp["updated_date"]) + timedelta(days=1)).isoformat()}
+    return {"due_day": decision_data.get("approved_day", stamp["updated_day"]) + 1}
 
 
 def _answered(commitment, decision_id):
@@ -135,8 +150,8 @@ def _upstream_notices(w, commitment, draft, notices):
             "id": notice_id, "kind": "risk", "basis": "inference", "status": "open",
             "summary": f"Work that depends on yours needs it by {describe(due)}. Contact {commitment['owner']}",
             "owner": work["owner"], "audience": f"personal:{work['owner']}", "about": [work["id"]],
-            "data": {"pattern": "dependency-notice", "needed_by": due, "contact": commitment["owner"],
-                     "work": work["id"]},
+            "data": {"pattern": "dependency-notice", "derived_by": "detect", "needed_by": due,
+                     "contact": commitment["owner"], "work": work["id"]},
         }, act=[work["owner"]])
     if unreachable:
         draft["data"]["unreachable_blockers"] = sorted(set(unreachable))
@@ -164,10 +179,8 @@ def _conflicts(w):
             resolved["status"] = "resolved"
             resolved["summary"] = f"Commitment due {describe(deadline(commitment))} is covered by the current forecast"
             w.write(resolved, inform=[commitment["owner"]])
-    for record in list(w.store.values()):
-        if record.get("data", {}).get("pattern") == "dependency-notice" and record["status"] == "open" \
-                and record["id"] not in notices:
-            w.write(dict(record, status="resolved"), inform=[record["owner"]])
+    resolve_missing(w, notices, lambda r: r.get("data", {}).get("pattern") == "dependency-notice"
+                    and r.get("data", {}).get("derived_by") == "detect" and r["id"].startswith("notice-"))
 
 
 def _follow_through(w):
@@ -193,8 +206,9 @@ def _follow_through(w):
                     "owner": commitment["owner"],
                     "audience": decision["audience"],
                     "status": "open",
-                    "due_day": data.get("approved_day", w.stamp["updated_day"]) + 1,
+                    **_follow_up_due(data, w.stamp),
                     "depends_on": [decision["id"]],
+                    "data": {"derived_by": "detect"},
                 }, act=[commitment["owner"]])
             followup = w.store.get(followup_id)
             if _answered(commitment, decision["id"]) and followup and followup["status"] != "done":
