@@ -52,7 +52,28 @@ def _write(store, draft, day, model, alerts, notify):
 
 
 def _deadline(commitment):
-    return commitment.get("data", {}).get("full_delivery_day", commitment.get("due_day"))
+    """Day number or ISO date the promise must hold by."""
+    data = commitment.get("data", {})
+    for value in (data.get("full_delivery_day"), commitment.get("due_day"),
+                  data.get("full_delivery_date"), commitment.get("due_date")):
+        if value is not None:
+            return value
+    return None
+
+
+def _delivery(work, forecast, like):
+    """When work lands, in the same unit as the deadline (day number or date)."""
+    if forecast is not None and forecast["status"] == "confirmed":
+        data, confirmed = forecast.get("data", {}), True
+        keys = ("full_delivery_day",) if isinstance(like, int) else ("full_delivery_date",)
+    else:
+        data, confirmed = work.get("data", {}), False
+        keys = ("sprint_end_day",) if isinstance(like, int) else ("sprint_end_date", "due_date")
+    for key in keys:
+        value = data.get(key, work.get(key) if not confirmed else None)
+        if value is not None and type(value) is type(like):
+            return value, confirmed
+    return None, confirmed
 
 
 def _blockers(shared, commitment):
@@ -64,12 +85,7 @@ def _blockers(shared, commitment):
     for work_id in dependency_chain(shared, commitment["id"]):
         work = shared[work_id]
         forecast = latest_forecast(shared, work_id)
-        if forecast is not None and forecast["status"] == "confirmed":
-            delivery = forecast.get("data", {}).get("full_delivery_day")
-            confirmed = True
-        else:
-            delivery = work.get("data", {}).get("sprint_end_day")
-            confirmed = False
+        delivery, confirmed = _delivery(work, forecast, deadline)
         if delivery is not None and delivery > deadline:
             found.append({"work": work, "forecast": forecast, "delivery": delivery, "confirmed": confirmed})
     return found
@@ -82,14 +98,17 @@ def _conflict_draft(store, commitment, model):
         return None, []
     deadline = _deadline(commitment)
     worst = max(blockers, key=lambda b: (b["delivery"], b["work"]["id"]))
+    when = (lambda v: f"day {v}") if isinstance(deadline, int) else (lambda v: v)
     if worst["confirmed"]:
-        summary = f"Commitment due day {deadline} will not hold as promised. Engineering confirms day {worst['delivery']}"
-        question = f"Does the customer need full scope by day {deadline}, or would a smaller first release work?"
+        summary = f"Commitment due {when(deadline)} will not hold as promised. Engineering confirms {when(worst['delivery'])}"
+        question = f"Does the customer need full scope by {when(deadline)}, or would a smaller first release work?"
     else:
-        summary = (f"Commitment due day {deadline} may not hold. Its dependency sits in a sprint "
+        summary = (f"Commitment due {when(deadline)} may not hold. Its dependency is planned to finish "
+                   f"{when(worst['delivery'])} with no confirmed date") if not isinstance(deadline, int) else (
+                   f"Commitment due day {deadline} may not hold. Its dependency sits in a sprint "
                    f"ending day {worst['delivery']} with no confirmed date")
         question = (f"Has engineering confirmed an earliest feasible date, and does the customer "
-                    f"need full scope by day {deadline}?")
+                    f"need full scope by {when(deadline)}?")
     if len(blockers) > 1:
         summary += f". {len(blockers)} pieces of work are late"
     about = [commitment["id"]] + sorted({b["forecast"]["id"] for b in blockers if b["forecast"]})
@@ -144,7 +163,8 @@ def detect(store, day, model):
         elif existing is not None and existing["status"] != "resolved":
             resolved = dict(existing)
             resolved["status"] = "resolved"
-            resolved["summary"] = f"Commitment due day {_deadline(commitment)} is covered by the current forecast"
+            deadline = _deadline(commitment)
+            resolved["summary"] = f"Commitment due {'day ' if isinstance(deadline, int) else ''}{deadline} is covered by the current forecast"
             store = _write(store, resolved, day, model, alerts, [commitment["owner"]])
 
     for decision in _of_kind(store, "decision"):

@@ -15,9 +15,17 @@ Commands:
   confirm                                    mark the profile confirmed and save it
   add       --file PATH | -                  add or update records (a JSON list)
   done      RECORD_ID                        mark a record done
-  refresh   [--today YYYY-MM-DD]             rebuild hub.md from the profile and records
+  refresh   [--today YYYY-MM-DD]             rebuild hub.md from the profile, records and joined teams
 
-Nothing here reaches the network, edits a ticket or sends a message.
+Team commands (shared folders, see docs/TEAM_PILOT.md in the repository):
+  team-init --team PATH --group G --members a,b,c --publisher ID   publisher sets up a group folder
+  join      --team PATH --group G             add a group folder you belong to
+  share     RECORD_ID --team PATH --group G --summary TEXT [--omit KEY]   propose a summary
+  pending   --team PATH --group G             proposals waiting for the publisher
+  approve   PROPOSAL_FILE                     publisher approves and publishes one proposal
+
+Nothing here reaches the network, edits a ticket or sends a message. A shared
+folder is only right when everyone who can open it may read all of it.
 """
 
 from __future__ import annotations
@@ -34,7 +42,10 @@ for candidate in (HERE.parent / "lib", HERE.parents[2]):
         sys.path.insert(0, str(candidate))
         break
 
+from core.access import build_model  # noqa: E402
 from core.contracts import ContractError, commit_record, validate_record  # noqa: E402
+from core.detect import detect  # noqa: E402
+from core.sharing import TeamFolder, approve, preview, propose  # noqa: E402
 from core.profile import INTERVIEW_QUESTIONS, apply_edit, interview_gaps, save_profile, validate_profile  # noqa: E402
 from core.views import build_view  # noqa: E402
 from renderers.hub_markdown import render_hub  # noqa: E402
@@ -57,9 +68,34 @@ def _input(arg: str):
     return json.loads(text)
 
 
-def _model(profile: dict) -> dict:
+def _members(team: Path, group: str) -> dict:
+    doc = _read(Path(team) / group / "members.json")
+    if doc is None:
+        raise ContractError(f"{Path(team) / group} has no members.json. The publisher runs team-init first.")
+    return doc
+
+
+def _model(profile: dict, teams=()) -> dict:
+    """Me, plus the members of every group folder I've joined."""
     me = profile["identity"]
-    return {"identities": {me: {"id": me, "display_name": me, "role": profile["title"], "demo_viewer": False}}, "groups": {}}
+    people, groups = {me}, []
+    for team in teams:
+        doc = _members(team["path"], team["group"])
+        people |= set(doc["members"])
+        groups.append({"id": team["group"], "members": doc["members"]})
+    return build_model({
+        "identities": [{"id": p, "display_name": p, "role": profile["title"] if p == me else "teammate",
+                        "demo_viewer": False} for p in sorted(people)],
+        "groups": groups,
+    })
+
+
+def _teams(folder: Path) -> list:
+    return _read(folder / "state.json", {}).get("teams", [])
+
+
+def _folder(team, group, model, members_doc):
+    return TeamFolder(Path(team), group, model, members_doc["publisher"])
 
 
 def _load(folder: Path):
@@ -169,14 +205,108 @@ def cmd_done(args, folder: Path) -> str:
     return f"Marked {args.record} done."
 
 
+def cmd_team_init(args, folder: Path) -> str:
+    profile, _ = _load(folder)
+    members = sorted({m.strip() for m in args.members.split(",") if m.strip()} | {profile["identity"]})
+    if args.publisher != profile["identity"]:
+        raise ContractError("only the publisher sets up the group folder")
+    target = Path(args.team) / args.group
+    if (target / "members.json").exists():
+        raise ContractError(f"{target} is already set up")
+    target.mkdir(parents=True, exist_ok=True)
+    _write(target / "members.json", {"group": args.group, "publisher": args.publisher, "members": members})
+    return (f"Set up {target} for {len(members)} people. Make sure your storage permissions let exactly "
+            f"these people open it: {', '.join(members)}.")
+
+
+def cmd_join(args, folder: Path) -> str:
+    profile, _ = _load(folder)
+    doc = _members(args.team, args.group)
+    if profile["identity"] not in doc["members"]:
+        raise ContractError(f"{profile['identity']} isn't a member of {args.group}. Ask {doc['publisher']} to add you.")
+    state = _read(folder / "state.json", {"last_refresh": None})
+    entry = {"path": str(Path(args.team).resolve()), "group": args.group}
+    state["teams"] = [t for t in state.get("teams", []) if t != entry] + [entry]
+    _write(folder / "state.json", state)
+    return f"Joined {args.group}. Approved summaries from it will show up when you refresh."
+
+
+def cmd_share(args, folder: Path) -> str:
+    profile, store = _load(folder)
+    if args.record not in store:
+        raise ContractError(f"no record named {args.record} in your hub")
+    team = {"path": str(Path(args.team).resolve()), "group": args.group}
+    model = _model(profile, [team])
+    team_store = {r["id"]: r for r in _folder(args.team, args.group, model, _members(args.team, args.group)).read(profile["identity"])}
+    proposal = propose(store[args.record], profile["identity"], args.group, args.summary,
+                       {**team_store, **store}, model, omit_fields=args.omit or ())
+    source = store[args.record]
+    proposal["record"]["source"] = {"id": f"record:{source['id']}", "revision": str(source["version"])}
+    target = Path(args.team) / args.group / "proposals" / profile["identity"] / f"{args.record}.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    _write(target, proposal)
+    return preview(proposal, model) + f"\nProposal saved for the publisher: {target}"
+
+
+def cmd_pending(args, folder: Path) -> str:
+    root = Path(args.team) / args.group / "proposals"
+    waiting = [p for p in sorted(root.glob("*/*.json")) if not _read(p).get("approved_by")] if root.exists() else []
+    return "\n".join(str(p) for p in waiting) or "Nothing waiting."
+
+
+def cmd_approve(args, folder: Path) -> str:
+    profile, _ = _load(folder)
+    path = Path(args.proposal)
+    proposal = _read(path)
+    if proposal is None:
+        raise ContractError(f"no proposal at {path}")
+    if proposal.get("approved_by"):
+        return f"Already approved by {proposal['approved_by']}."
+    team = path.parents[3]  # <team>/<group>/proposals/<person>/<record>.json
+    doc = _members(team, proposal["group"])
+    model = _model(profile, [{"path": str(team), "group": proposal["group"]}])
+    approved = approve(proposal, profile["identity"], {proposal["group"]: [doc["publisher"]]})
+    tf = _folder(team, proposal["group"], model, doc)
+    current = next((r for r in tf.read(profile["identity"]) if r["id"] == proposal["record"]["id"]), None)
+    tf.contribute(approved, None if current is None else current["version"])
+    report = tf.publish(profile["identity"])
+    _write(path, approved)
+    flagged = f" {len(report['conflicts'])} edit(s) need reconciling." if report["conflicts"] else ""
+    return f"Approved and published {proposal['record']['id']} to {proposal['group']}.{flagged}"
+
+
+def _combined(profile: dict, store: dict, folder: Path):
+    """Personal records plus approved records from every joined group folder."""
+    teams = _teams(folder)
+    model = _model(profile, teams)
+    me = profile["identity"]
+    combined = dict(store)
+    reconcile = []
+    for team in teams:
+        tf = _folder(team["path"], team["group"], model, _members(team["path"], team["group"]))
+        for record in tf.read(me):
+            source = record.get("source", {}).get("id", "")
+            if source.startswith("record:") and source[len("record:"):] in store:
+                continue  # my own record, already here in full
+            if record["id"] not in combined:
+                combined[record["id"]] = record
+        if tf.publisher == me:
+            reconcile += tf.conflicts(me)
+    return combined, model, reconcile
+
+
 def cmd_refresh(args, folder: Path) -> str:
     profile, store = _load(folder)
     if not profile["confirmed"]:
         raise ContractError("confirm the profile before building the hub")
     state = _read(folder / "state.json", {"last_refresh": None})
     since = state.get("last_refresh")
-    view = build_view(profile["identity"], profile, store, _model(profile), REGISTRY, since=since)
+    combined, model, reconcile = _combined(profile, store, folder)
+    combined, _ = detect(combined, 0, model)
+    view = build_view(profile["identity"], profile, combined, model, REGISTRY, since=since)
     text = render_hub(view, "Your", profile["title"]).replace("# Your's hub", "# Your hub", 1)
+    if reconcile:
+        text += "\n## Shared edits to reconcile\n\n" + "\n".join(f"- {c['question']}" for c in reconcile) + "\n"
     text += f"\nRefreshed {_today(args)}." + (f" Changes shown since {since}." if since else "") + "\n"
     (folder / "hub.md").write_text(text)
     state["last_refresh"] = _today(args)
@@ -197,8 +327,15 @@ def main(argv=None) -> int:
     p = sub.add_parser("add"); p.add_argument("--file", required=True); p.add_argument("--today")
     p = sub.add_parser("done"); p.add_argument("record"); p.add_argument("--today")
     p = sub.add_parser("refresh"); p.add_argument("--today")
+    p = sub.add_parser("team-init"); p.add_argument("--team", required=True); p.add_argument("--group", required=True)
+    p.add_argument("--members", required=True); p.add_argument("--publisher", required=True)
+    p = sub.add_parser("join"); p.add_argument("--team", required=True); p.add_argument("--group", required=True)
+    p = sub.add_parser("share"); p.add_argument("record"); p.add_argument("--team", required=True)
+    p.add_argument("--group", required=True); p.add_argument("--summary", required=True); p.add_argument("--omit", action="append")
+    p = sub.add_parser("pending"); p.add_argument("--team", required=True); p.add_argument("--group", required=True)
+    p = sub.add_parser("approve"); p.add_argument("proposal")
     args = parser.parse_args(argv)
-    handler = globals()[f"cmd_{args.command}"]
+    handler = globals()[f"cmd_{args.command.replace('-', '_')}"]
     try:
         print(handler(args, Path(args.dir)))
     except (ContractError, json.JSONDecodeError, FileNotFoundError) as error:

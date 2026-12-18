@@ -80,7 +80,7 @@ From what they pasted, write their current items as a JSON list and run `add`. E
 | A promise they made to someone | `commitment` or `followup` | `"basis": "promise"`, `due_date` |
 | Something they're waiting on | `followup` | `"data": {"waiting_on": "who"}` |
 
-Dates are `YYYY-MM-DD`. Every record in a personal hub belongs to the person; name other people only in `waiting_on`. Copy no one else's private details into a record, and keep out anything they asked to keep private.
+Dates are `YYYY-MM-DD`. Every record in a personal hub belongs to the person; name other people only in `waiting_on`. A record can point at a shared team record with `depends_on`. For work that has a planned finish, put it in `"data": {"sprint_end_date": "YYYY-MM-DD"}`. Copy no one else's private details into a record, and keep out anything they asked to keep private.
 
 ## 5. Confirm and save
 
@@ -88,7 +88,20 @@ Save nothing until the person confirms the whole profile and has said yes or no 
 
 Then run `refresh` and show them `hub.md`. The first line under the title is their next step.
 
-## 6. Keep it current
+## 6. Work with a team (optional)
+
+If the person's team has a shared group folder, the publisher (usually the project manager) sets it up once and everyone joins it:
+
+```
+python scripts/hub.py --dir work-hub team-init --team SHARED_PATH --group launch --members a,b,c --publisher a
+python scripts/hub.py --dir work-hub join --team SHARED_PATH --group launch
+```
+
+To share one of their records, write a short summary with them and run `share`. Show them the preview word for word: it names everyone who will see it and every structured field that travels with it. Use `--omit KEY` for anything they want held back. The publisher reviews with `pending` and approves with `approve`. Nothing is shared before that.
+
+After that, `refresh` merges approved team records into their hub and flags any promise of theirs that depends on shared work landing too late. Never share on someone's behalf without their yes, and never share anything they listed as private.
+
+## 7. Keep it current
 
 Run `refresh` whenever they ask for their hub or their morning brief. It shows what changed since the last refresh. Use `add` for new work and `done` for finished items.
 
