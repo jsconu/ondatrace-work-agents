@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
 
 from .access import build_model
@@ -26,6 +27,25 @@ from .organization import Organization
 from .pipeline import apply
 from .sharing import TeamFolder, approve, preview, propose
 from .views import build_view
+
+
+# Sync conflict copies ----------------------------------------------------------
+
+# OneDrive adds "-COMPUTERNAME", Google Drive " (1)", Dropbox " (name's conflicted copy date)".
+CONFLICT_COPY = re.compile(r"(-[A-Z][A-Z0-9]{2,}(-[A-Z0-9]+)*| \(\d+\)| \([^)]*conflict[^)]*\))$", re.IGNORECASE)
+
+
+def conflict_copies(folder):
+    """Files a sync service created when two devices edited at once. Never read, only reported."""
+    folder = Path(folder)
+    if not folder.exists():
+        return []
+    found = []
+    for path in sorted(folder.rglob("*.json")):
+        stem = path.stem.split("@")[0]
+        if CONFLICT_COPY.search(stem) and not re.fullmatch(r"[a-z0-9-]+", stem):
+            found.append(path)
+    return found
 
 
 # Personal storage --------------------------------------------------------------
@@ -290,6 +310,10 @@ class Workspace:
         view = build_view(me, profile, store, model, self.registry, since=since)
         notes += self._unshared_promises(store, me)
         notes += self._possible_duplicates(view, store, me)
+        for folder in self._folders():
+            for path in conflict_copies(folder):
+                notes.append(f"{path.name} in {path.parent} looks like a sync conflict copy. Compare it with the "
+                             f"original, keep the right one and delete the other. The hub ignores it until then.")
         text = render(view, profile["title"])
         if notes:
             text += "\n## Needs your attention\n\n" + "\n".join(f"- {n}" for n in notes) + "\n"
@@ -297,6 +321,10 @@ class Workspace:
         self.personal.save_hub(text)
         self.personal.save_state(dict(state, last_refresh=today))
         return text, view, [a for a in alerts if a["to"] == me]
+
+    def _folders(self):
+        folders = [self.personal.path] if hasattr(self.personal, "path") else []
+        return folders + [t.root / t.group for t in self.teams if hasattr(t, "root")]
 
     @staticmethod
     def _possible_duplicates(view, store, me, limit=3):

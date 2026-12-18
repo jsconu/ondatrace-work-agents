@@ -93,5 +93,17 @@ class TeamFlow(unittest.TestCase):
         self.assertEqual([i["record"] for i in changed["items"]], ["work-new"])
 
 
+class ConflictCopies(unittest.TestCase):
+    def test_common_sync_conflict_names_are_recognized(self):
+        import tempfile
+        from core.workspace import conflict_copies
+        with tempfile.TemporaryDirectory() as d:
+            for name in ["records.json", "eng-1-work-api@2.json", "index-LAPTOP-7.json", "index (1).json",
+                         "records (Justin's conflicted copy 2027-01-08).json", "members.json"]:
+                (Path(d) / name).write_text("{}")
+            self.assertEqual(sorted(p.name for p in conflict_copies(d)),
+                             ["index (1).json", "index-LAPTOP-7.json", "records (Justin's conflicted copy 2027-01-08).json"])
+
+
 if __name__ == "__main__":
     unittest.main()

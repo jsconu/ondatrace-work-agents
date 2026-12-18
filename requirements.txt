@@ -1,2 +1,2 @@
-jsonschema>=4.18
-referencing>=0.30
+# Nothing to install: Work Agents runs on the Python standard library (3.10 or newer).
+# For development, see requirements-dev.txt.

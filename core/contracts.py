@@ -6,17 +6,12 @@ writes. Nothing here reads a live system. It only checks structure and access.
 
 from __future__ import annotations
 
-import json
-from functools import lru_cache
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
-from referencing import Registry, Resource
-
+from . import schema_check
 from .access import audience_members, covers
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMA_DIR = ROOT / "schemas"
 REF_FIELDS = ("depends_on", "supports", "evidence", "about")
 
 
@@ -28,24 +23,10 @@ class StaleWriteError(ContractError):
     """A write was based on a version that is no longer current."""
 
 
-@lru_cache(maxsize=None)
-def _registry() -> Registry:
-    registry = Registry()
-    for path in SCHEMA_DIR.glob("*.json"):
-        contents = json.loads(path.read_text())
-        registry = registry.with_resource(contents["$id"], Resource.from_contents(contents))
-    return registry
-
-
-def schema_validator(name: str) -> Draft202012Validator:
-    schema = json.loads((SCHEMA_DIR / name).read_text())
-    return Draft202012Validator(schema, registry=_registry())
-
-
 def check_schema(name: str, document: dict, label: str = "document") -> None:
-    errors = sorted(schema_validator(name).iter_errors(document), key=lambda e: list(e.path))
-    if errors:
-        first = errors[0]
+    found = sorted(schema_check.issues(document, schema_check.load(name)), key=lambda e: [str(p) for p in e.path])
+    if found:
+        first = found[0]
         where = "/".join(str(p) for p in first.path) or "(root)"
         raise ContractError(f"{label} breaks {name} at {where}: {first.message}")
 

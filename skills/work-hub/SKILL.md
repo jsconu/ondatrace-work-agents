@@ -21,6 +21,12 @@ python scripts/hub.py --dir work-hub refresh
 
 Use the folder the person picks. When they give you nothing, use `work-hub` next to where they keep their work. Their job title is a starting point, never the answer. Two people with the same title can need very different hubs.
 
+## 0. Where the files live
+
+Before anything else, settle where the hub's files are kept, using `resources/storage.md`: a folder on their computer, their SharePoint, OneDrive or Google Drive through a connector, or (if neither) files you hand them at the end. On claude.ai the session's own files vanish after the chat, so don't build a hub there without one of these, or without telling them it won't be remembered.
+
+People usually start with "Set up my work hub." Others say "Show my hub" or "Morning brief" later.
+
 ## 1. Learn the job
 
 Let the person start however is easiest: paste a job description, describe a typical week, or point you to a few examples of their work from sources they choose. Read what they give you first, then ask only about gaps. These are the five questions, in order:
@@ -92,6 +98,8 @@ Then run `refresh` and show them `hub.md`. The first line under the title is the
 
 ## 6. Work with a team (optional)
 
+If they're the team's publisher and the group folder doesn't exist yet, walk them through `resources/team-setup.md` one step at a time before running any team command.
+
 If the person's team has a shared group folder, the publisher (usually the project manager) sets it up once and everyone joins it:
 
 ```
@@ -107,6 +115,10 @@ After that, `refresh` merges approved team records into their hub and flags any 
 
 ## 7. Keep it current
 
-Run `refresh` whenever they ask for their hub or their morning brief. It shows what changed since the last refresh. Use `add` for new work and `done` for finished items.
+Run `refresh` whenever they ask for their hub. For a morning brief, run `refresh --brief`: it prints the next step, flagged items and anything needing attention, and saves the full hub to `hub.md`. It shows what changed since the last refresh. Use `add` for new work and `done` for finished items.
+
+Offer once, after the first week, to set up a scheduled task in Claude that runs the brief each weekday morning on their own plan. It only reads and summarizes. Anything it would save or share still waits for their yes.
+
+Feedback goes to the address in `FEEDBACK.md`. Mention it once, after their first real refresh.
 
 Ask about changes once after the first week. After that, ask only when their responsibilities materially change. Preserve every manual edit when you regenerate the hub.

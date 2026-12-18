@@ -1,0 +1,4 @@
+# The skill and core/ need only the Python standard library.
+# These are for development: tests compare the built-in schema checker with jsonschema.
+jsonschema>=4.18
+referencing>=0.30

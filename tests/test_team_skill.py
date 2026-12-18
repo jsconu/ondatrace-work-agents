@@ -27,6 +27,10 @@ def profile(identity, title, signal, scope=()):
     }
 
 
+def proposal_path(output):
+    return next(l for l in output.splitlines() if l.startswith("Proposal saved for the publisher: ")).split(": ", 1)[1]
+
+
 class TeamThroughTheSkill(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -88,6 +92,7 @@ class TeamThroughTheSkill(unittest.TestCase):
 
         pending = self.hub("proj-1", "pending", *team).stdout.strip()
         self.assertTrue(pending.endswith("work-api.json"))
+        self.assertNotEqual(self.hub("eng-1", "pending", *team, ok=False).returncode, 0, "only the publisher lists them")
         self.assertNotEqual(self.hub("eng-1", "approve", pending, ok=False).returncode, 0, "only the publisher approves")
         self.hub("proj-1", "approve", pending)
         self.assertIn("Already approved", self.hub("proj-1", "approve", pending).stdout)
@@ -107,7 +112,7 @@ class TeamThroughTheSkill(unittest.TestCase):
 
         # Once the promise is shared too, the engineer whose work blocks it is told
         out = self.hub("proj-1", "share", "launch-promise", *team, "--summary", "Customer launch on Feb 10").stdout
-        self.hub("proj-1", "approve", out.strip().splitlines()[-1].split(": ", 1)[1])
+        self.hub("proj-1", "approve", proposal_path(out))
         engineer = self.hub("eng-1", "refresh").stdout
         self.assertIn("**Next step:** Confirm the earliest feasible date", engineer)
         self.assertIn("Planned to finish 2027-02-20. A commitment due 2027-02-10 depends on it.", engineer)
@@ -126,7 +131,7 @@ class TeamThroughTheSkill(unittest.TestCase):
         self.hub("eng-1", "add", "--file", "-", stdin='[{"id": "work-api", "kind": "work_item", "summary": "API"}]')
         for summary in ("API, first look", "API, second look"):
             out = self.hub("eng-1", "share", "work-api", *team, "--summary", summary).stdout
-            self.hub("proj-1", "approve", out.strip().splitlines()[-1].split(": ", 1)[1])
+            self.hub("proj-1", "approve", proposal_path(out))
         index = json.loads((self.team / "launch" / "index.json").read_text())
         self.assertEqual(index["records"]["eng-1-work-api"]["version"], 2)
         self.assertEqual(index["conflicts"], [])

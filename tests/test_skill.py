@@ -50,6 +50,9 @@ class PackagedSkill(unittest.TestCase):
         self.assertIn("work-hub/scripts/hub.py", self.names)
         self.assertIn("work-hub/lib/schemas/record.schema.json", self.names)
         self.assertIn("work-hub/LICENSE", self.names)
+        self.assertIn("work-hub/resources/storage.md", self.names)
+        self.assertIn("work-hub/resources/team-setup.md", self.names)
+        self.assertIn("work-hub/FEEDBACK.md", self.names)
         self.assertFalse([n for n in self.names if "examples/" in n or "tests/" in n or "demo" in n])
 
     def test_skill_frontmatter(self):
@@ -109,6 +112,26 @@ class PackagedSkill(unittest.TestCase):
         self.assertNotIn("Contoso", escalations)
         self.assertEqual(second.splitlines()[0], "# Your hub (customer success manager)")
         self.assertTrue((self.home / "hub" / "hub.md").exists())
+
+        # It reports exactly which files changed, so they can be saved back to SharePoint or Drive
+        report = self.hub("refresh", "--today", "2027-01-06").stdout
+        changed = json.loads(next(l for l in report.splitlines() if l.startswith("CHANGED_FILES_JSON: ")).split(": ", 1)[1])
+        self.assertEqual(sorted(Path(p).name for p in changed), ["hub.md", "state.json"])
+        quiet = self.hub("preview").stdout
+        self.assertNotIn("CHANGED_FILES_JSON", quiet, "reading changes nothing")
+
+        # The brief is short and points to the full hub
+        brief = self.hub("refresh", "--today", "2027-01-07", "--brief").stdout
+        self.assertIn("**Next step:**", brief)
+        self.assertIn("The full hub is in hub.md.", brief)
+        self.assertNotIn("## Nothing new", brief)
+
+        # A sync conflict copy is reported, never read
+        (self.home / "hub" / "records-DESKTOP-4F2K.json").write_text("[]")
+        flagged = self.hub("refresh", "--today", "2027-01-08").stdout
+        self.assertIn("records-DESKTOP-4F2K.json", flagged)
+        self.assertIn("looks like a sync conflict copy", flagged)
+        (self.home / "hub" / "records-DESKTOP-4F2K.json").unlink()
 
         # The manual edits survived every refresh
         saved = json.loads((self.home / "hub" / "profile.json").read_text())

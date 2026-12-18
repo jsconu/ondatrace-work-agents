@@ -15,9 +15,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements-dev.txt
       - run: python -m unittest discover -s tests -t .
       - run: python scripts/package_skill.py
-      - run: gh release upload "${{ github.event.release.tag_name }}" dist/work-hub.skill --clobber
+      - run: gh release upload "${{ github.event.release.tag_name }}" dist/work-hub.skill dist/ondatrace-work-hub.zip --clobber
         env:
           GH_TOKEN: ${{ github.token }}

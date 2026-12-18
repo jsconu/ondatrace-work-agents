@@ -44,10 +44,10 @@ Everything in `examples/` is fictional. Live work data never goes in this reposi
 
 ## Run it
 
-You need Python 3.10 or newer.
+You need Python 3.10 or newer and nothing else. `requirements-dev.txt` adds jsonschema, which only the tests use to double-check the built-in schema checker.
 
 ```
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # optional
 python -m unittest discover -s tests -t .
 python -m core.validate examples/acme
 python -m renderers.demo   # rebuilds demo/index.html
@@ -56,9 +56,21 @@ python scripts/package_skill.py   # builds dist/work-hub.skill
 
 Open `demo/index.html` in a browser to switch between the five people and step through days 9 to 12.
 
-## Try the skill yourself
+## Download and set up
 
-Download `work-hub.skill` from the [latest release](https://github.com/jsconu/ondatrace-work-agents/releases/latest), or build it yourself with `python scripts/package_skill.py`. Then add it to your assistant as a skill. Paste a description of your week and ask for a work hub. It runs on its own, with no account, connector or shared folder. `examples/solo/` shows a fictional customer success manager going through it.
+1. Download `ondatrace-work-hub.zip` from the [latest release](https://github.com/jsconu/ondatrace-work-agents/releases/latest), or build it with `python scripts/package_skill.py`.
+2. In Claude, open Plugins, choose **Add > Upload plugin** and upload the ZIP as it is. If your sidebar shows **Customize**, use **Customize > Skills > + > Create skill > Upload a skill**. Your organization must allow custom skills.
+3. Give your hub somewhere to live. On claude.ai, connect Microsoft 365 or Google Drive so the hub is remembered between chats; saving needs the connector's write tools. In Claude Code or the desktop app, a connected folder works.
+4. Start a chat and say *"Set up my work hub."* Paste a description of your week. Claude asks only about gaps, shows a preview you can change, and builds your hub. Ask for *"my morning brief"* any time after.
+5. **For a team:** the publisher says *"Set up a team folder for my work hubs"* and Claude walks through creating a private SharePoint site, locking each folder and checking access. Everyone else installs the same skill and joins.
+
+It needs nothing installed beyond Python, which Claude's environment already has. `examples/solo/` shows a fictional customer success manager going through it.
+
+### Before you use real information
+
+- Your storage's permissions are the only lock. The skill reads only what you point it at and never shares without your yes, but that's a rule, not a lock. Anyone who can open a folder can read everything in it.
+- Check your organization's AI and data policies first. Your AI and storage providers process the data; the skill sends nothing to Ondatrace.
+- SharePoint is the storage the setup guide walks through. OneDrive and Google Drive work the same way but are less tested.
 
 ## What the tests check so far
 
@@ -96,6 +108,8 @@ Download `work-hub.skill` from the [latest release](https://github.com/jsconu/on
 - Through the packaged skill, an engineer's approved summary lands in a teammate's hub and flags a promise that depends on it. If that promise is private, the hub suggests sharing it; once it's shared, the engineer's hub flags their own late work. Private notes, unapproved proposals and non-members stay out.
 - A shared summary carries no structured fields unless the author names them, and the preview lists every one that travels.
 - Saving the same record twice changes nothing, so versions only move when something actually changed.
+- The skill and `core/` use only the Python standard library. Where jsonschema is installed, a test checks the built-in schema checker gives the same verdict on every fixture and on deliberately broken variants.
+- Every command that changes files lists exactly which ones, so the assistant can save just those back to SharePoint or Drive. Sync conflict copies are reported and never read.
 - The packaged skill, unzipped into an empty folder, takes a fresh user from a pasted work sample to a confirmed profile and a hub. New work and finished items show up on the next refresh, and layout edits survive.
 
 ## Limits worth knowing

@@ -193,7 +193,45 @@ def cmd_approve(args, folder: Path) -> str:
 def cmd_refresh(args, folder: Path) -> str:
     render = lambda view, title: render_hub(view, "Your", title).replace("# Your's hub", "# Your hub", 1)
     text, _, _ = _workspace(folder).refresh(_today(args), render)
-    return text
+    return _brief(text) if args.brief else text
+
+
+def _brief(text: str) -> str:
+    """The morning version: next step, flagged items and anything needing attention. hub.md keeps the rest."""
+    lines = text.splitlines()
+    keep = [lines[0], ""] + [l for l in lines if l.startswith("**Next step:**")]
+    flagged = [l for l in lines if l.startswith("- **Flagged:**")]
+    if flagged:
+        keep += ["", "Flagged:"] + flagged
+    if "## Needs your attention" in lines:
+        start = lines.index("## Needs your attention") + 1
+        keep += ["", "Needs your attention:"] + [l for l in lines[start:] if l.startswith("- ")]
+    keep += ["", "The full hub is in hub.md."]
+    return "\n".join(keep) + "\n"
+
+
+def _snapshot(paths) -> dict:
+    """Content of every hub file, to report what a command changed."""
+    seen = {}
+    for root in paths:
+        root = Path(root)
+        if root.exists():
+            for path in root.rglob("*"):
+                if path.is_file() and path.suffix in (".json", ".md"):
+                    seen[str(path.resolve())] = path.read_bytes()
+    return seen
+
+
+def _watched(args) -> list:
+    folder = Path(args.dir)
+    paths = [folder]
+    state = _read(folder / "state.json", {})
+    paths += [Path(t["path"]) / t["group"] for t in state.get("teams", [])]
+    if getattr(args, "team", None):
+        paths.append(Path(args.team) / args.group)
+    if getattr(args, "proposal", None):
+        paths.append(Path(args.proposal).parents[2])
+    return paths
 
 
 def main(argv=None) -> int:
@@ -209,6 +247,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("add"); p.add_argument("--file", required=True); p.add_argument("--today")
     p = sub.add_parser("done"); p.add_argument("record"); p.add_argument("--today")
     p = sub.add_parser("refresh"); p.add_argument("--today")
+    p.add_argument("--brief", action="store_true", help="print the short morning version")
     p = sub.add_parser("team-init"); p.add_argument("--team", required=True); p.add_argument("--group", required=True)
     p.add_argument("--members", required=True); p.add_argument("--publisher", required=True)
     p = sub.add_parser("join"); p.add_argument("--team", required=True); p.add_argument("--group", required=True)
@@ -218,8 +257,15 @@ def main(argv=None) -> int:
     p = sub.add_parser("approve"); p.add_argument("proposal")
     args = parser.parse_args(argv)
     handler = globals()[f"cmd_{args.command.replace('-', '_')}"]
+    before = _snapshot(_watched(args)) if args.command != "init" else {}
     try:
         print(handler(args, Path(args.dir)))
+        after = _snapshot(_watched(args))
+        changed = sorted(p for p, data in after.items() if before.get(p) != data)
+        if changed:
+            # Lets the assistant save exactly these files back to SharePoint or Drive.
+            print("\nFiles changed:\n" + "\n".join(f"- {p}" for p in changed))
+            print("CHANGED_FILES_JSON: " + json.dumps(changed))
     except (ContractError, json.JSONDecodeError, FileNotFoundError) as error:
         print(f"Problem: {error}", file=sys.stderr)
         return 1

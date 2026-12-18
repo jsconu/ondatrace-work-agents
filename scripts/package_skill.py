@@ -26,6 +26,9 @@ def build(out: Path) -> Path:
     skill = ROOT / "skills" / "work-hub"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.write(skill / "SKILL.md", "work-hub/SKILL.md")
+        zf.write(skill / "FEEDBACK.md", "work-hub/FEEDBACK.md")
+        for path in sorted((skill / "resources").glob("*.md")):
+            zf.write(path, f"work-hub/resources/{path.name}")
         zf.write(skill / "scripts" / "hub.py", "work-hub/scripts/hub.py")
         zf.write(ROOT / "LICENSE", "work-hub/LICENSE")
         for path in sorted((ROOT / "core" / "detectors").glob("*.py")):
@@ -38,5 +41,9 @@ def build(out: Path) -> Path:
 
 
 if __name__ == "__main__":
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist" / "work-hub.skill"
-    print(f"wrote {build(target)}")
+    if len(sys.argv) > 1:
+        print(f"wrote {build(Path(sys.argv[1]))}")
+    else:
+        # The same package under two names: a .skill file, and a ZIP for Claude's "Upload plugin".
+        for name in ("work-hub.skill", "ondatrace-work-hub.zip"):
+            print(f"wrote {build(ROOT / 'dist' / name)}")
