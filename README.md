@@ -34,7 +34,7 @@ When the decision comes back, it flows through the same workspaces. Nothing is w
 | `profiles/` | Editable starting profiles: the four Acme roles, a hybrid lead, an engineer on incident duty and an operations coordinator |
 | `renderers/` | The profile preview, the Markdown hub snapshot and the demo page generator |
 | `demo/index.html` | The interactive demo, built from the fixtures by `python -m renderers.demo` |
-| `core/` | Access rules, contract validation, profile composition, change detection, event replay and approved team sharing |
+| `core/` | Access rules, contract validation, profile composition, change detection, event replay, approved team sharing, and a reference service boundary |
 | `examples/acme/` | Synthetic identities, baseline records, events and hand-written expected results |
 | `tests/` | Contract tests and the Acme scenario tests |
 
@@ -80,15 +80,16 @@ Build the package with `python scripts/package_skill.py`, then add `dist/work-hu
 - A conflict never links evidence that some of its readers can't see.
 - A summary reaches a team folder only after the group's publisher approves it. Links some members can't see are left out, and a source marked no-redistribute can't be proposed.
 - Two edits to the same shared record from the same version are flagged, and neither overwrites the other.
+- In the reference service, revoked, unrelated, other-tenant and operator accounts get no restricted content through reads, lists, counts, search, cached views or queued alerts. "Not found" looks the same for missing and forbidden records, and only a record's owner can change it.
 - The packaged skill, unzipped into an empty folder, takes a fresh user from a pasted work sample to a confirmed profile and a hub. New work and finished items show up on the next refresh, and layout edits survive.
 
 ## Limits worth knowing
 
-Change detection covers one pattern so far: a promise that depends on work whose forecast or sprint lands after the promised day. It reads the shared records only; nothing pulls from a real ticket system yet. The access rules are an in-memory model of the design, not a security boundary. The demo page bundles all five precomputed views, so its source shows everything. It demonstrates what each person would see, not how access is enforced. A real deployment needs an authenticated service, tenant isolation and audit, which the plan covers under the organization rollout.
+Change detection covers one pattern so far: a promise that depends on work whose forecast or sprint lands after the promised day. It reads the shared records only; nothing pulls from a real ticket system yet. The access rules are an in-memory model of the design, not a security boundary. The demo page bundles all five precomputed views, so its source shows everything. It demonstrates what each person would see, not how access is enforced. `core/service.py` is a reference model of the boundary a hosted service needs, written so the tests have something to attack. It has no network, no real authentication and no storage. The plan also calls for checking whether the Delivery Agents service and its MCP integration can be reused before building another backend; that review hasn't happened yet.
 
 ## Build order
 
-The plan lists eight issues in build order. Issues 01 to 07 are done: fixtures, contracts, the interview and profile editor, the first four hubs, change detection with decision follow-through, the single-user skill, and approved team sharing. Next is testing the boundary a hosted service would need before the organization rollout.
+The plan lists eight issues in build order. All eight issues in the plan have a first version: fixtures, contracts, the interview and profile editor, the first four hubs, change detection with decision follow-through, the single-user skill, approved team sharing, and the service boundary tests. What's next is the pilot itself, described in `docs/TEAM_PILOT.md`.
 
 ## Contributing a new occupation
 

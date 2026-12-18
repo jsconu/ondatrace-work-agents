@@ -23,4 +23,4 @@ A failing permission test is a security issue, not just a test failure.
 
 ## Scope today
 
-This repository holds fixtures, contracts and tests. It runs no service. The access model in `core/access.py` is a reference for expected behavior, not a security boundary.
+This repository holds fixtures, contracts, a downloadable single-user skill and tests. It runs no service. `core/access.py` and `core/service.py` model the expected behavior so it can be tested; neither is a security boundary. In the team pilot, the organization's storage permissions do the real access control.
