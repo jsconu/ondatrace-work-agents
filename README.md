@@ -1,5 +1,7 @@
 # Ondatrace Work Agents
 
+[![Ondatrace Work Agents filtered downloads](https://raw.githubusercontent.com/jsconu/Ondatrace-Overview/master/ai-skills/work-downloads.svg)](https://ondatrace.com/#org-agents "GitHub release downloads with likely bulk tests excluded")
+
 An AI workspace that understands your job and connects your work to the rest of the organization.
 
 You tell your assistant what you're responsible for. It builds a work hub around those responsibilities. You share the commitments other teams depend on, and you see when their decisions change your work.
