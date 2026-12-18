@@ -17,7 +17,7 @@ Let the visitor switch among four fictional users. Each has different permission
 | Project manager | Today shows a green plan with conflicting evidence. The dependency map highlights portal testing. | Verify the forecast, find the commitment owner and draft a decision request. |
 | Executive sponsor | Once escalated, one decision appears with the deadline, options, affected objective and recommendation. | Approve the scope tradeoff within delegated authority or request another option. |
 
-**Close the loop.** In the demo, engineering confirms day 18 for full delivery. Product proposes a day-14 pilot and the sponsor approves it internally. Engineering sees a proposed scope change, product sees a split release, the PM sees a customer follow-up, and the sponsor sees the decision move to “awaiting customer confirmation.” The original promise stays visible until the account owner records the customer’s response. No ticket edits or outbound messages happen automatically.
+**Close the loop.** In the demo, engineering confirms day 18 for full delivery. Product proposes a day-14 pilot and the sponsor approves it internally. Engineering sees an approved scope change, product sees a split release, the PM sees a customer follow-up, and the sponsor sees the decision move to “awaiting customer confirmation.” The original promise stays visible until the account owner records the customer’s response. No ticket edits or outbound messages happen automatically.
 
 Show a fifth, unauthorized user with no trace of Acme. Use a synthetic dataset throughout.
 

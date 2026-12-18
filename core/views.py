@@ -20,7 +20,8 @@ from .risk import deadline, describe, finish_phrase
 from .profile import active_responsibilities, compose
 
 # (module, record kind) -> action id. The first flagged item in hub order that
-# has a rule here becomes the person's next action.
+# has a rule here becomes the person's next action. _next_step moves on from
+# these when the step has already been taken.
 ACTION_RULES = {
     ("agile_board", "work_item"): "confirm_earliest_feasible_date_or_request_help",
     ("roadmap", "work_item"): "compare_smaller_first_release_with_delay",
@@ -36,12 +37,18 @@ ACTION_LABELS = {
     "compare_smaller_first_release_with_delay": "Compare a smaller first release with delaying the feature",
     "verify_forecast_find_owner_draft_decision_request": "Verify the forecast, find the commitment owner and draft a decision request",
     "approve_within_delegated_authority_or_request_another_option": "Approve the scope tradeoff within delegated authority or request another option",
-    "acknowledge_scope_change": "Review the proposed scope change",
+    "offer_partial_delivery_or_request_help": "Work out what you can deliver by the date it's needed, or request help",
+    "review_open_proposal": "Check whether the proposed plan works for your part",
+    "follow_proposal_to_decision": "Follow your proposal through to a decision",
+    "follow_up_on_decision_request": "Follow up on the decision request",
+    "acknowledge_scope_change": "Update your plan for the approved scope change",
     "plan_split_release": "Plan the split release",
     "track_customer_follow_up": "Track the customer follow-up",
 }
 
 DONE = {"done", "closed", "resolved", "cancelled", "superseded"}
+# A proposal in one of these states needs nothing more from anyone.
+SETTLED_PROPOSAL = DONE | {"approved", "approved_internally", "rejected", "declined", "withdrawn"}
 
 
 class _Index:
@@ -220,7 +227,7 @@ def _flag_what_changed(identity, index):
     for proposal in index.of_kind("proposal"):
         if proposal["owner"] != identity and proposal["id"] in index.approved \
                 and index.depends_on_mine(proposal["id"]):
-            out.append((proposal, "Proposed scope change."))
+            out.append((proposal, "Approved scope change."))
             covered.add(index.approved[proposal["id"]])
     for decision in index.of_kind("decision"):
         if decision["id"] in covered or decision["owner"] == identity:
@@ -316,13 +323,49 @@ def _plain_items(module, identity, index, since=None):
     return []
 
 
-def _action_target(module, record, index):
-    """The record the action works on. Confirming a date works on the forecast."""
-    if module == "agile_board":
-        forecast = latest_forecast(index.by_id, record["id"])
-        if forecast is not None:
-            return forecast["id"]
-    return record["id"]
+def _open_proposal(identity, index, work_id):
+    """An undecided proposal that depends on this work. The viewer's own comes first."""
+    found = [r for r in index.of_kind("proposal")
+             if r["status"] not in SETTLED_PROPOSAL and r["id"] not in index.approved
+             and work_id in depends_closure(index.by_id, r["id"])]
+    return min(found, key=lambda r: (r["owner"] != identity, r["id"]), default=None)
+
+
+def _next_step(module, record, identity, index):
+    """(action id, the record it works on) for a flagged item, or None.
+
+    The flag stays up while the problem is open, but the step moves on: nobody
+    is asked to confirm a confirmed date, weigh options they have already
+    proposed, or draft a decision request that has already been sent. Only
+    visible records count, so a step never hints at one the viewer can't read.
+    """
+    rule = ACTION_RULES.get((module, record["kind"]))
+    if rule is None or (record["kind"] == "decision" and record["status"] != "requested"):
+        return None
+    target = record["id"]
+    if record["kind"] == "work_item":
+        confirmed = False
+        if module == "agile_board":
+            # Confirming a date works on the forecast.
+            forecast = latest_forecast(index.by_id, record["id"])
+            if forecast is not None:
+                target, confirmed = forecast["id"], forecast["status"] == "confirmed"
+            if not confirmed:
+                return rule, target
+        proposal = _open_proposal(identity, index, record["id"])
+        if proposal is not None:
+            own = proposal["owner"] == identity
+            return "follow_proposal_to_decision" if own else "review_open_proposal", proposal["id"]
+        if confirmed:
+            return "offer_partial_delivery_or_request_help", target
+    if module == "dependency_map":
+        about = set(record.get("about", []))
+        requested = sorted((r for r in index.of_kind("decision") if r["status"] == "requested"
+                            and about & set(r.get("depends_on", []))), key=lambda r: r["id"])
+        if requested:
+            mine = requested[0]["owner"] == identity
+            return ACTION_RULES[("decisions_due", "decision")] if mine else "follow_up_on_decision_request", requested[0]["id"]
+    return rule, target
 
 
 def build_view(identity: str, profile: dict, store, model: dict, registry: dict, since=None) -> dict:
@@ -344,9 +387,9 @@ def build_view(identity: str, profile: dict, store, model: dict, registry: dict,
             }
             items.append(item)
             highlights.append(item)
-            rule = ACTION_RULES.get((entry["type"], record["kind"]))
-            if action is None and rule and not (record["kind"] == "decision" and record["status"] != "requested"):
-                action = {"id": rule, "label": ACTION_LABELS[rule], "target": _action_target(entry["type"], record, index)}
+            step = _next_step(entry["type"], record, identity, index) if action is None else None
+            if step:
+                action = {"id": step[0], "label": ACTION_LABELS[step[0]], "target": step[1]}
         flagged = {record["id"] for record, _ in found}
         for record in _plain_items(entry["type"], identity, index, since):
             if record["id"] in flagged or index.shadows_my_record(record):

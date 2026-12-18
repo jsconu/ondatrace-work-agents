@@ -126,7 +126,7 @@ class Propagation(unittest.TestCase):
         s, alerts = run_detect(store(extra=[proposal, self.decision(["commitment-a"], ["proposal-p"])]))
         self.assertEqual(s["proposal-p"]["status"], "proposed", "nobody edited the proposal")
         engineer = build_view("eng-1", profile("eng-1", ("build_in_iterations", [])), s, MODEL, REGISTRY)
-        self.assertIn({"module": "what_changed", "record": "proposal-p", "reason": "Proposed scope change."},
+        self.assertIn({"module": "what_changed", "record": "proposal-p", "reason": "Approved scope change."},
                       engineer["highlights"])
 
 

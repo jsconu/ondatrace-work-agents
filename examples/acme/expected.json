@@ -214,6 +214,55 @@
       }
     },
     "escalated": {
+      "eng-1": {
+        "highlights": [
+          {
+            "module": "agile_board",
+            "record": "work-412",
+            "reason": "Confirmed for day 18. A commitment due day 14 depends on it."
+          }
+        ],
+        "action": {
+          "id": "review_open_proposal",
+          "target": "proposal-pilot-1"
+        }
+      },
+      "prod-1": {
+        "highlights": [
+          {
+            "module": "roadmap",
+            "record": "work-412",
+            "reason": "Launch feature is at risk."
+          },
+          {
+            "module": "roadmap",
+            "record": "commitment-17",
+            "reason": "Linked customer need, due day 14."
+          }
+        ],
+        "action": {
+          "id": "follow_proposal_to_decision",
+          "target": "proposal-pilot-1"
+        }
+      },
+      "proj-1": {
+        "highlights": [
+          {
+            "module": "ondatrace_today",
+            "record": "metric-portal-plan",
+            "reason": "Plan is green while the evidence conflicts."
+          },
+          {
+            "module": "dependency_map",
+            "record": "conflict-commitment-17",
+            "reason": "Open conflict with an owner and a question."
+          }
+        ],
+        "action": {
+          "id": "follow_up_on_decision_request",
+          "target": "decision-4"
+        }
+      },
       "sponsor-1": {
         "modules": [
           "kpi_exceptions",
@@ -250,7 +299,7 @@
           {
             "module": "what_changed",
             "record": "proposal-pilot-1",
-            "reason": "Proposed scope change."
+            "reason": "Approved scope change."
           }
         ],
         "action": {

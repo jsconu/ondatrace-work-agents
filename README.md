@@ -84,6 +84,7 @@ It needs nothing installed beyond Python, which Claude's environment already has
 - A newer forecast doesn't replace a promise. The promise changes only when the account owner records the customer's answer.
 - Four distinct actions are specified, one per viewer, and each points at a record that viewer can read.
 - Two software engineers with the same title get different hubs. The composer never reads the title.
+- A next step moves on once it's done. Nobody is asked to confirm a confirmed date, compare options they've already proposed or draft a decision request that's already been sent.
 - A hybrid engineering lead needs only a profile file, no code change.
 - Inferred responsibilities shape nothing until the person says yes, and a profile can't be saved until it's confirmed.
 - A claimed decision right stays unusable until someone authorizes it.
