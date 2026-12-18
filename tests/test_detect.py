@@ -92,13 +92,13 @@ class Promise(unittest.TestCase):
     def test_customer_answer_resolves_everything(self):
         store, _ = run()
         self.assertEqual(store["conflict-commitment-17"]["status"], "resolved")
-        self.assertEqual(store["followup-decision-4"]["status"], "done")
+        self.assertEqual(store["followup-decision-4-commitment-17"]["status"], "done")
         self.assertEqual(store["decision-4"]["status"], "closed")
         self.assertEqual(store["decision-4"]["data"]["customer_response"], "accepted")
 
     def test_no_follow_up_before_approval(self):
         store, _ = run("ev-5")
-        self.assertNotIn("followup-decision-4", store)
+        self.assertNotIn("followup-decision-4-commitment-17", store)
 
     def test_a_declined_decision_creates_no_follow_up(self):
         events = copy.deepcopy(EVENTS)
@@ -106,7 +106,7 @@ class Promise(unittest.TestCase):
         ev6["upserts"] = [u for u in ev6["upserts"] if u["record"]["id"] == "decision-4"]
         ev6["upserts"][0]["record"]["status"] = "rejected"
         store, _ = run("ev-6", events=events)
-        self.assertNotIn("followup-decision-4", store)
+        self.assertNotIn("followup-decision-4-commitment-17", store)
         self.assertEqual(store["conflict-commitment-17"]["status"], "open")
 
 
@@ -115,7 +115,7 @@ class Alerts(unittest.TestCase):
         _, log = run()
         spec = EXPECTED["alerts"]
         self.assertEqual(alerts_for(log, "conflict-commitment-17", "open"), spec["conflict_opened_to"])
-        self.assertEqual(alerts_for(log, "followup-decision-4", "open"), spec["followup_opened_to"])
+        self.assertEqual(alerts_for(log, "followup-decision-4-commitment-17", "open"), spec["followup_opened_to"])
         self.assertEqual(alerts_for(log, "decision-4", "closed"), spec["decision_closed_to"])
 
     def test_outsider_is_never_alerted(self):

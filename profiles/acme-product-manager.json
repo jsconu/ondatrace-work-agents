@@ -8,7 +8,10 @@
       "id": "portal-scope",
       "summary": "Own the portal's release scope and the customer problems behind it",
       "signal": "own_customer_problems",
-      "source": "stated"
+      "source": "stated",
+      "scope": [
+        "objective-3"
+      ]
     }
   ],
   "outcomes": [

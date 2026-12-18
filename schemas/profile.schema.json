@@ -5,55 +5,157 @@
   "description": "What one person is responsible for, and how they want their hub. Personal scope: only the person can see it. Never a performance score.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "identity", "title", "confirmed", "responsibilities", "sharing", "layout"],
+  "required": [
+    "id",
+    "identity",
+    "title",
+    "confirmed",
+    "responsibilities",
+    "sharing",
+    "layout"
+  ],
   "properties": {
-    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
-    "identity": { "type": "string", "minLength": 1 },
-    "title": { "description": "A starting point only. Two people with the same title can get different hubs.", "type": "string" },
-    "confirmed": { "description": "The person reviewed and accepted the profile. Nothing is saved before this is true.", "type": "boolean" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "identity": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "description": "A starting point only. Two people with the same title can get different hubs.",
+      "type": "string"
+    },
+    "confirmed": {
+      "description": "The person reviewed and accepted the profile. Nothing is saved before this is true.",
+      "type": "boolean"
+    },
     "responsibilities": {
       "description": "In priority order. The first responsibility shapes the top of the hub.",
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "summary", "signal", "source"],
+        "required": [
+          "id",
+          "summary",
+          "signal",
+          "source"
+        ],
         "properties": {
-          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
-          "summary": { "type": "string", "minLength": 1 },
-          "signal": { "type": "string", "minLength": 1 },
-          "source": { "enum": ["stated", "inferred"] },
-          "why": { "description": "Required when inferred: why the agent suggested it.", "type": "string" },
-          "confirmed": { "type": "boolean" },
-          "module_titles": { "description": "Optional labels for the modules this responsibility adds, keyed by module type.", "type": "object", "additionalProperties": { "type": "string" } }
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "signal": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "enum": [
+              "stated",
+              "inferred"
+            ]
+          },
+          "why": {
+            "description": "Required when inferred: why the agent suggested it.",
+            "type": "string"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "module_titles": {
+            "description": "Optional labels for the modules this responsibility adds, keyed by module type.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "scope": {
+            "description": "Objectives, initiatives or other records this responsibility covers. Seeing a record is not the same as being responsible for it.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            },
+            "uniqueItems": true
+          }
         },
-        "if": { "properties": { "source": { "const": "inferred" } } },
-        "then": { "required": ["why"] }
+        "if": {
+          "properties": {
+            "source": {
+              "const": "inferred"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "why"
+          ]
+        }
       }
     },
-    "outcomes": { "type": "array", "items": { "type": "string" } },
+    "outcomes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "routines": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["summary", "cadence"],
+        "required": [
+          "summary",
+          "cadence"
+        ],
         "properties": {
-          "summary": { "type": "string" },
-          "cadence": { "enum": ["daily", "weekly", "monthly", "per_event"] }
+          "summary": {
+            "type": "string"
+          },
+          "cadence": {
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "per_event"
+            ]
+          }
         }
       }
     },
-    "tools": { "type": "array", "items": { "type": "string" } },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "collaborators": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["who", "relationship"],
+        "required": [
+          "who",
+          "relationship"
+        ],
         "properties": {
-          "who": { "type": "string" },
-          "relationship": { "enum": ["depends_on_me", "i_depend_on", "both"] }
+          "who": {
+            "type": "string"
+          },
+          "relationship": {
+            "enum": [
+              "depends_on_me",
+              "i_depend_on",
+              "both"
+            ]
+          }
         }
       }
     },
@@ -63,34 +165,93 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["summary", "authorized_by"],
+        "required": [
+          "summary",
+          "authorized_by"
+        ],
         "properties": {
-          "summary": { "type": "string" },
-          "authorized_by": { "type": ["string", "null"] }
+          "summary": {
+            "type": "string"
+          },
+          "authorized_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         }
       }
     },
-    "escalation_thresholds": { "type": "array", "items": { "type": "string" } },
+    "escalation_thresholds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "sharing": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["private_topics"],
+      "required": [
+        "private_topics"
+      ],
       "properties": {
-        "private_topics": { "type": "array", "items": { "type": "string" } },
-        "sources": { "type": "array", "items": { "type": "string" } }
+        "private_topics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "layout": {
       "description": "The person's own layout choices. Saved separately from shared work and kept across regeneration.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["mode"],
+      "required": [
+        "mode"
+      ],
       "properties": {
-        "mode": { "enum": ["brief", "full"] },
-        "pinned": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
-        "removed": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
-        "added": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
-        "order": { "description": "Manual order. Modules not listed follow in composed order.", "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+        "mode": {
+          "enum": [
+            "brief",
+            "full"
+          ]
+        },
+        "pinned": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "added": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "order": {
+          "description": "Manual order. Modules not listed follow in composed order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
       }
     }
   }

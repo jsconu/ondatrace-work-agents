@@ -1,5 +1,5 @@
 {
-  "note": "Expected results, written before any implementation. Access lists are hand written so they check the access code instead of echoing it. Derived records (conflicts, follow-ups, decision closure) are named conflict-<commitment> and followup-<decision>.",
+  "note": "Expected results, written before any implementation. Access lists are hand written so they check the access code instead of echoing it. Derived records (conflicts, follow-ups, decision closure) are named conflict-<commitment> and followup-<decision>-<commitment>.",
   "scenario": "acme-sso",
   "phases": {
     "baseline": {
@@ -80,7 +80,7 @@
         "commitment-17",
         "conflict-commitment-17",
         "decision-4",
-        "followup-decision-4",
+        "followup-decision-4-commitment-17",
         "forecast-412",
         "metric-portal-plan",
         "objective-3",
@@ -100,7 +100,7 @@
         "commitment-17",
         "conflict-commitment-17",
         "decision-4",
-        "followup-decision-4",
+        "followup-decision-4-commitment-17",
         "forecast-412",
         "metric-portal-plan",
         "objective-3",
@@ -275,13 +275,13 @@
         "highlights": [
           {
             "module": "waiting_on_others",
-            "record": "followup-decision-4",
+            "record": "followup-decision-4-commitment-17",
             "reason": "Customer follow-up."
           }
         ],
         "action": {
           "id": "track_customer_follow_up",
-          "target": "followup-decision-4"
+          "target": "followup-decision-4-commitment-17"
         }
       },
       "sponsor-1": {
@@ -319,7 +319,7 @@
       "conflict-commitment-17": {
         "status": "addressed"
       },
-      "followup-decision-4": {
+      "followup-decision-4-commitment-17": {
         "version": 1,
         "status": "open",
         "owner": "account-owner-2"
@@ -331,7 +331,7 @@
         "due_day": 14,
         "status": "active"
       },
-      "followup-decision-4": {
+      "followup-decision-4-commitment-17": {
         "version": 2,
         "status": "done"
       },

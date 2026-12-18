@@ -8,7 +8,10 @@
       "id": "portal-objective",
       "summary": "Own the portal objective and decide scope tradeoffs",
       "signal": "own_business_outcomes",
-      "source": "stated"
+      "source": "stated",
+      "scope": [
+        "objective-3"
+      ]
     }
   ],
   "outcomes": [

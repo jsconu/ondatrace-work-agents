@@ -269,30 +269,6 @@
               "requested_by": "proj-1"
             }
           }
-        },
-        {
-          "expected_version": 1,
-          "record": {
-            "id": "proposal-pilot-1",
-            "version": 2,
-            "kind": "proposal",
-            "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
-            "basis": "proposal",
-            "owner": "prod-1",
-            "audience": "portal-launch-group",
-            "status": "approved_internally",
-            "depends_on": [
-              "work-412"
-            ],
-            "supports": [
-              "objective-3"
-            ],
-            "updated_day": 11,
-            "data": {
-              "pilot_day": 14,
-              "full_delivery_day": 18
-            }
-          }
         }
       ],
       "external_writes": [],

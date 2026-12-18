@@ -22,9 +22,15 @@
       "audience": "portal-launch-group",
       "due_day": 14,
       "status": "active",
-      "depends_on": ["work-412"],
-      "supports": ["objective-3"],
-      "evidence": ["approved-brief-7"],
+      "depends_on": [
+        "work-412"
+      ],
+      "supports": [
+        "objective-3"
+      ],
+      "evidence": [
+        "approved-brief-7"
+      ],
       "review_day": 10,
       "supersedes": "commitment-17@2"
     },
@@ -47,8 +53,12 @@
       "owner": "eng-1",
       "audience": "portal-launch-group",
       "status": "backlog",
-      "supports": ["objective-3"],
-      "data": { "ticket": "PLAT-412" }
+      "supports": [
+        "objective-3"
+      ],
+      "data": {
+        "ticket": "PLAT-412"
+      }
     },
     {
       "id": "metric-portal-plan",
@@ -59,7 +69,13 @@
       "owner": "proj-1",
       "audience": "portal-launch-group",
       "status": "green",
-      "data": { "value": "green", "as_of_day": 8 }
+      "data": {
+        "value": "green",
+        "as_of_day": 8
+      },
+      "supports": [
+        "objective-3"
+      ]
     },
     {
       "id": "note-eng-1",

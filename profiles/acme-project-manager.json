@@ -8,7 +8,10 @@
       "id": "portal-delivery",
       "summary": "Coordinate the teams delivering the portal",
       "signal": "coordinate_teams",
-      "source": "stated"
+      "source": "stated",
+      "scope": [
+        "objective-3"
+      ]
     }
   ],
   "outcomes": [

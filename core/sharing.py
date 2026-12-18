@@ -28,11 +28,15 @@ from .contracts import ContractError, validate_record
 REF_FIELDS = ("evidence", "depends_on", "about", "supports")
 
 
-def propose(source: dict, author: str, group: str, summary: str, store: dict, model: dict, shared_id=None) -> dict:
+def propose(source: dict, author: str, group: str, summary: str, store: dict, model: dict,
+            shared_id=None, omit_fields=()) -> dict:
     """Draft a summary of one record for a group. Nothing is written.
 
-    Links the whole group can't see are left out and listed in `dropped`, so
-    the author sees exactly what will and won't travel.
+    The structured fields (dates, forecasts and the like in `data`) travel with
+    the summary so detection can use the shared copy. The preview lists them,
+    and `omit_fields` keeps any of them back. Links the whole group can't see
+    are left out and listed in `dropped`, so the author sees exactly what will
+    and won't travel.
     """
     if not can_read(author, source, model):
         raise ContractError("you can only share a record you can read")
@@ -56,9 +60,12 @@ def propose(source: dict, author: str, group: str, summary: str, store: dict, mo
         "audience": group,
         "status": source["status"],
     }
-    for field in ("due_day", "due_date"):
+    for field in ("due_day", "due_date", "updated_day", "updated_date"):
         if field in source:
             record[field] = source[field]
+    data = {k: v for k, v in source.get("data", {}).items() if k not in set(omit_fields)}
+    if data:
+        record["data"] = json.loads(json.dumps(data))
     dropped = []
     for field in REF_FIELDS:
         kept = []
@@ -87,6 +94,9 @@ def preview(proposal: dict, model: dict) -> str:
         f"Share with {proposal['group']} ({len(readers)} people: {', '.join(readers)}):",
         f"  \"{proposal['record']['summary']}\"",
     ]
+    data = proposal["record"].get("data")
+    if data:
+        lines.append("  Structured fields shared with it: " + ", ".join(f"{k}={v}" for k, v in sorted(data.items())))
     if proposal["dropped"]:
         lines.append(f"  Left out because not everyone in the group can see them: {', '.join(proposal['dropped'])}")
     lines.append("Nothing is shared until a publisher for this group approves it.")
