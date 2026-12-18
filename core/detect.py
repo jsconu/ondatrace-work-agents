@@ -35,14 +35,16 @@ def _of_kind(store, kind):
 class _Writer:
     """Writes derived records and collects alerts for the people they concern."""
 
-    def __init__(self, store, day, model, today=None):
-        self.store, self.model, self.alerts = store, model, []
+    def __init__(self, store, day, model, today=None, org=None):
+        self.store, self.model, self.alerts, self.org, self.day = store, model, [], org, day
         self.stamp = {"updated_day": day, **({"updated_date": today} if today else {})}
 
     def write(self, draft, act=(), inform=()):
         self.store, record = write_record(self.store, draft, self.model, stamp=self.stamp)
         if record is None:
             return
+        if self.org is not None:
+            act, inform = self.org.route(act, inform, record, self.store, self.day)
         roles = {who: "inform" for who in inform}
         roles.update({who: "act" for who in act})
         for who in sorted(roles):
@@ -161,9 +163,13 @@ def _follow_through(w):
             w.write(closed, inform=[closed["owner"], data.get("requested_by", closed["owner"])])
 
 
-def detect(store, day, model, today=None):
-    """Run every detector once. Returns (store, alerts)."""
-    w = _Writer(store, day, model, today)
+def detect(store, day, model, today=None, org=None):
+    """Run every detector once. Returns (store, alerts).
+
+    Pass an Organization to route alerts through reporting lines, approval
+    rights and capacities. Without one, alerts go to owners only.
+    """
+    w = _Writer(store, day, model, today, org)
     _conflicts(w)
     _follow_through(w)
     return w.store, w.alerts
