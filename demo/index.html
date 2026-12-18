@@ -1,0 +1,2672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ondatrace Work Agents demo</title>
+<meta name="claude:search" content="An interactive demo of Ondatrace Work Agents. Switch between five fictional people and step through four days of one project story to see how each person's work hub changes. Each hub shows a next step, flagged items and linked evidence, and one person outside the project sees nothing. Clean white page with a green next-step band, like a product dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e8f3ec);--soft:light-dark(#5b5f66,#9fb3a7);--line:light-dark(#e3e6ea,#1d3328);--mist:light-dark(#eafaf2,#0e2418);--green:#00a862;--on-green:#ffffff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding-block:28px 18px}
+header h1{font-size:clamp(32px,5vw,48px);max-width:18ch}
+header p{color:var(--soft);max-width:66ch;margin:12px 0 0}
+.note{font-size:13px;color:var(--soft);margin-top:8px}
+</style>
+<header class="wrap">
+  <h1>One sprint move, five different hubs</h1>
+  <p>Pick a person and step through the days. Everyone works from the same shared records, but each person sees them in a hub built for their job, with one next step. The last person isn't on the project and sees nothing at all.</p>
+  <div class="note">Fictional company, people and tickets.</div>
+</header>
+
+<style>
+.controls{display:grid;gap:14px;padding-block:16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.lbl{font-size:13px;color:var(--soft);width:100%}
+.chip{min-height:44px;padding:8px 14px;border:1px solid var(--line);background:var(--bg);border-radius:10px;text-align:left;line-height:1.2}
+.chip small{display:block;color:var(--soft);font-size:13px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true] small{color:inherit;opacity:.75}
+.days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.day{min-height:44px;padding:8px 10px;border:0;border-top:4px solid var(--line);background:none;text-align:left}
+.day[aria-pressed=true]{border-top-color:var(--green);font-weight:600}
+.story{margin:4px 0 0;max-width:80ch}
+</style>
+<section class="wrap controls" aria-label="Choose a person and a day">
+  <div class="row" id="people"><span class="lbl">Viewing as</span></div>
+  <div>
+    <span class="lbl">Day in the story</span>
+    <div class="days" id="days"></div>
+    <p class="story" id="story"></p>
+  </div>
+</section>
+
+<style>
+.next{background:var(--green);color:var(--on-green);margin-top:22px}
+.next .wrap{padding-top:22px;padding-bottom:22px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline}
+.next h2{font-size:clamp(24px,3.4vw,34px);flex:1 1 30ch}
+.next span{font-size:14px;opacity:.9}
+.next.quiet{background:var(--mist);color:var(--ink)}
+.hub{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;padding-block:24px 40px}
+@media(max-width:820px){.hub{grid-template-columns:minmax(0,1fr)}}
+.mods{display:grid;gap:14px}
+.mod{border:1px solid var(--line);border-radius:12px;padding:16px}
+.mod h3{font-size:20px;margin-bottom:10px}
+.item{padding:10px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0;padding-top:0}
+.item.flag{border-left:4px solid var(--green);padding-left:12px;border-top:0;margin-top:6px}
+.why{font-weight:600}
+.basis{font-size:13px;color:var(--soft)}
+.links{margin:6px 0 0;padding-left:18px;font-size:14px;color:var(--soft)}
+.empties{display:flex;flex-wrap:wrap;gap:8px}
+.empty{font-size:14px;color:var(--soft);border:1px dashed var(--line);border-radius:999px;padding:6px 12px}
+aside{display:grid;gap:14px;align-content:start}
+.card{background:var(--mist);border-radius:12px;padding:16px}
+.card h3{font-size:18px;margin-bottom:8px}
+.big{font-family:"Space Grotesk",Inter,sans-serif;font-size:44px;line-height:1}
+.nothing{padding:28px;border:1px dashed var(--line);border-radius:12px;color:var(--soft)}
+</style>
+<section class="next" id="next" aria-live="polite"><div class="wrap"><h2 id="nexttext"></h2><span id="nextwho"></span></div></section>
+<main class="wrap hub">
+  <div class="mods" id="mods"></div>
+  <aside>
+    <div class="card"><h3>Shared records this person can see</h3><div class="big" id="count"></div></div>
+    <div class="card" id="promisecard"><h3>What the customer was promised</h3><div id="promise"></div></div>
+    <div class="card"><h3>Nothing happens on its own</h3><p style="margin:0">No ticket edits and no messages to the customer. Every change in this story was made by a person.</p></div>
+  </aside>
+</main>
+
+<script id="data" type="application/json">{
+ "people": [
+  {
+   "id": "eng-1",
+   "name": "Riley",
+   "role": "software engineer"
+  },
+  {
+   "id": "prod-1",
+   "name": "Sam",
+   "role": "product manager"
+  },
+  {
+   "id": "proj-1",
+   "name": "Dana",
+   "role": "project manager"
+  },
+  {
+   "id": "sponsor-1",
+   "name": "Morgan",
+   "role": "executive sponsor"
+  },
+  {
+   "id": "outsider-1",
+   "name": "Casey",
+   "role": "finance analyst"
+  }
+ ],
+ "phases": [
+  {
+   "id": "opening",
+   "day": 9,
+   "story": "PLAT-412 moves to a sprint ending on day 22. The customer was promised single sign-on by day 14, and the plan still shows green.",
+   "views": {
+    "eng-1": {
+     "identity": "eng-1",
+     "modules": [
+      {
+       "type": "agile_board",
+       "title": null,
+       "items": [
+        {
+         "module": "agile_board",
+         "record": "work-412",
+         "reason": "Sprint ends day 22. A commitment due day 14 depends on it.",
+         "summary": "Portal single sign-on authentication change (PLAT-412)",
+         "basis": "observed",
+         "evidence": [
+          "commitment-17",
+          "objective-3"
+         ],
+         "flagged": true
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "review_inbox",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [
+      {
+       "module": "agile_board",
+       "record": "work-412",
+       "reason": "Sprint ends day 22. A commitment due day 14 depends on it."
+      }
+     ],
+     "decisions_due": [],
+     "action": {
+      "id": "confirm_earliest_feasible_date_or_request_help",
+      "label": "Confirm the earliest feasible date or request help",
+      "target": "forecast-412"
+     },
+     "records_visible": 9,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "open"
+      },
+      "forecast-412": {
+       "summary": "No confirmed delivery date. A sprint boundary alone cannot establish one",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "unconfirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "note-eng-1": {
+       "summary": "Draft thought: ask the platform contractor for review help if the date gets tight",
+       "basis": "inference",
+       "kind": "note",
+       "status": "draft"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "status": "active"
+      }
+     ]
+    },
+    "prod-1": {
+     "identity": "prod-1",
+     "modules": [
+      {
+       "type": "roadmap",
+       "title": null,
+       "items": [
+        {
+         "module": "roadmap",
+         "record": "work-412",
+         "reason": "Launch feature is at risk.",
+         "summary": "Portal single sign-on authentication change (PLAT-412)",
+         "basis": "observed",
+         "evidence": [
+          "commitment-17",
+          "objective-3"
+         ],
+         "flagged": true
+        },
+        {
+         "module": "roadmap",
+         "record": "commitment-17",
+         "reason": "Linked customer need, due day 14.",
+         "summary": "Enable SSO for the portal customer by day 14",
+         "basis": "promise",
+         "evidence": [
+          "approved-brief-7",
+          "objective-3",
+          "work-412"
+         ],
+         "flagged": true
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "idea_intake",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [
+      {
+       "module": "roadmap",
+       "record": "work-412",
+       "reason": "Launch feature is at risk."
+      },
+      {
+       "module": "roadmap",
+       "record": "commitment-17",
+       "reason": "Linked customer need, due day 14."
+      }
+     ],
+     "decisions_due": [],
+     "action": {
+      "id": "compare_smaller_first_release_with_delay",
+      "label": "Compare a smaller first release with delaying the feature",
+      "target": "work-412"
+     },
+     "records_visible": 8,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "open"
+      },
+      "forecast-412": {
+       "summary": "No confirmed delivery date. A sprint boundary alone cannot establish one",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "unconfirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "status": "active"
+      }
+     ]
+    },
+    "proj-1": {
+     "identity": "proj-1",
+     "modules": [
+      {
+       "type": "ondatrace_today",
+       "title": null,
+       "items": [
+        {
+         "module": "ondatrace_today",
+         "record": "metric-portal-plan",
+         "reason": "Plan is green while the evidence conflicts.",
+         "summary": "Portal plan status: green",
+         "basis": "observed",
+         "evidence": [],
+         "flagged": true
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "dependency_map",
+       "title": null,
+       "items": [
+        {
+         "module": "dependency_map",
+         "record": "conflict-1",
+         "reason": "Open conflict with an owner and a question.",
+         "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+         "basis": "inference",
+         "evidence": [
+          "commitment-17",
+          "forecast-412"
+         ],
+         "flagged": true
+        },
+        {
+         "module": "dependency_map",
+         "record": "commitment-17",
+         "reason": null,
+         "summary": "Enable SSO for the portal customer by day 14",
+         "basis": "promise",
+         "evidence": [
+          "approved-brief-7",
+          "objective-3",
+          "work-412"
+         ],
+         "flagged": false
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "decision_log",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "status_draft",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [
+      {
+       "module": "ondatrace_today",
+       "record": "metric-portal-plan",
+       "reason": "Plan is green while the evidence conflicts."
+      },
+      {
+       "module": "dependency_map",
+       "record": "conflict-1",
+       "reason": "Open conflict with an owner and a question."
+      }
+     ],
+     "decisions_due": [],
+     "action": {
+      "id": "verify_forecast_find_owner_draft_decision_request",
+      "label": "Verify the forecast, find the commitment owner and draft a decision request",
+      "target": "conflict-1"
+     },
+     "records_visible": 8,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "open"
+      },
+      "forecast-412": {
+       "summary": "No confirmed delivery date. A sprint boundary alone cannot establish one",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "unconfirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "status": "active"
+      }
+     ]
+    },
+    "sponsor-1": {
+     "identity": "sponsor-1",
+     "modules": [
+      {
+       "type": "kpi_exceptions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "decisions_due",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [],
+     "decisions_due": [],
+     "action": null,
+     "records_visible": 8,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "open"
+      },
+      "forecast-412": {
+       "summary": "No confirmed delivery date. A sprint boundary alone cannot establish one",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "unconfirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "status": "active"
+      }
+     ]
+    },
+    "outsider-1": {
+     "identity": "outsider-1",
+     "modules": [
+      {
+       "type": "intake_queue",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [],
+     "decisions_due": [],
+     "action": null,
+     "records_visible": 0,
+     "records": {},
+     "promises": []
+    }
+   }
+  },
+  {
+   "id": "escalated",
+   "day": 10,
+   "story": "Engineering confirms day 18. Product proposes a day 14 pilot. The project manager escalates the decision to the sponsor.",
+   "views": {
+    "eng-1": {
+     "identity": "eng-1",
+     "modules": [
+      {
+       "type": "agile_board",
+       "title": null,
+       "items": [
+        {
+         "module": "agile_board",
+         "record": "work-412",
+         "reason": null,
+         "summary": "Portal single sign-on authentication change (PLAT-412)",
+         "basis": "observed",
+         "evidence": [
+          "commitment-17",
+          "objective-3",
+          "proposal-pilot-1"
+         ],
+         "flagged": false
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "review_inbox",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [],
+     "decisions_due": [],
+     "action": null,
+     "records_visible": 11,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "open"
+      },
+      "decision-4": {
+       "summary": "Approve a day 14 pilot with full delivery on day 18, or hold the whole feature to day 18",
+       "basis": "proposal",
+       "kind": "decision",
+       "status": "requested"
+      },
+      "forecast-412": {
+       "summary": "Engineering confirms full delivery on day 18",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "confirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "note-eng-1": {
+       "summary": "Draft thought: ask the platform contractor for review help if the date gets tight",
+       "basis": "inference",
+       "kind": "note",
+       "status": "draft"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "proposal-pilot-1": {
+       "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+       "basis": "proposal",
+       "kind": "proposal",
+       "status": "proposed"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "status": "active"
+      }
+     ]
+    },
+    "prod-1": {
+     "identity": "prod-1",
+     "modules": [
+      {
+       "type": "roadmap",
+       "title": null,
+       "items": [
+        {
+         "module": "roadmap",
+         "record": "work-412",
+         "reason": "Launch feature is at risk.",
+         "summary": "Portal single sign-on authentication change (PLAT-412)",
+         "basis": "observed",
+         "evidence": [
+          "commitment-17",
+          "objective-3",
+          "proposal-pilot-1"
+         ],
+         "flagged": true
+        },
+        {
+         "module": "roadmap",
+         "record": "commitment-17",
+         "reason": "Linked customer need, due day 14.",
+         "summary": "Enable SSO for the portal customer by day 14",
+         "basis": "promise",
+         "evidence": [
+          "approved-brief-7",
+          "decision-4",
+          "objective-3",
+          "work-412"
+         ],
+         "flagged": true
+        },
+        {
+         "module": "roadmap",
+         "record": "proposal-pilot-1",
+         "reason": null,
+         "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+         "basis": "proposal",
+         "evidence": [
+          "objective-3",
+          "work-412"
+         ],
+         "flagged": false
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "idea_intake",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [
+      {
+       "module": "roadmap",
+       "record": "work-412",
+       "reason": "Launch feature is at risk."
+      },
+      {
+       "module": "roadmap",
+       "record": "commitment-17",
+       "reason": "Linked customer need, due day 14."
+      }
+     ],
+     "decisions_due": [],
+     "action": {
+      "id": "compare_smaller_first_release_with_delay",
+      "label": "Compare a smaller first release with delaying the feature",
+      "target": "work-412"
+     },
+     "records_visible": 10,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "open"
+      },
+      "decision-4": {
+       "summary": "Approve a day 14 pilot with full delivery on day 18, or hold the whole feature to day 18",
+       "basis": "proposal",
+       "kind": "decision",
+       "status": "requested"
+      },
+      "forecast-412": {
+       "summary": "Engineering confirms full delivery on day 18",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "confirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "proposal-pilot-1": {
+       "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+       "basis": "proposal",
+       "kind": "proposal",
+       "status": "proposed"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "status": "active"
+      }
+     ]
+    },
+    "proj-1": {
+     "identity": "proj-1",
+     "modules": [
+      {
+       "type": "ondatrace_today",
+       "title": null,
+       "items": [
+        {
+         "module": "ondatrace_today",
+         "record": "metric-portal-plan",
+         "reason": "Plan is green while the evidence conflicts.",
+         "summary": "Portal plan status: green",
+         "basis": "observed",
+         "evidence": [],
+         "flagged": true
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "dependency_map",
+       "title": null,
+       "items": [
+        {
+         "module": "dependency_map",
+         "record": "conflict-1",
+         "reason": "Open conflict with an owner and a question.",
+         "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+         "basis": "inference",
+         "evidence": [
+          "commitment-17",
+          "forecast-412"
+         ],
+         "flagged": true
+        },
+        {
+         "module": "dependency_map",
+         "record": "commitment-17",
+         "reason": null,
+         "summary": "Enable SSO for the portal customer by day 14",
+         "basis": "promise",
+         "evidence": [
+          "approved-brief-7",
+          "decision-4",
+          "objective-3",
+          "work-412"
+         ],
+         "flagged": false
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "decision_log",
+       "title": null,
+       "items": [
+        {
+         "module": "decision_log",
+         "record": "decision-4",
+         "reason": null,
+         "summary": "Approve a day 14 pilot with full delivery on day 18, or hold the whole feature to day 18",
+         "basis": "proposal",
+         "evidence": [
+          "commitment-17",
+          "forecast-412",
+          "objective-3",
+          "proposal-pilot-1"
+         ],
+         "flagged": false
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "status_draft",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [
+      {
+       "module": "ondatrace_today",
+       "record": "metric-portal-plan",
+       "reason": "Plan is green while the evidence conflicts."
+      },
+      {
+       "module": "dependency_map",
+       "record": "conflict-1",
+       "reason": "Open conflict with an owner and a question."
+      }
+     ],
+     "decisions_due": [],
+     "action": {
+      "id": "verify_forecast_find_owner_draft_decision_request",
+      "label": "Verify the forecast, find the commitment owner and draft a decision request",
+      "target": "conflict-1"
+     },
+     "records_visible": 10,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "open"
+      },
+      "decision-4": {
+       "summary": "Approve a day 14 pilot with full delivery on day 18, or hold the whole feature to day 18",
+       "basis": "proposal",
+       "kind": "decision",
+       "status": "requested"
+      },
+      "forecast-412": {
+       "summary": "Engineering confirms full delivery on day 18",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "confirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "proposal-pilot-1": {
+       "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+       "basis": "proposal",
+       "kind": "proposal",
+       "status": "proposed"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "status": "active"
+      }
+     ]
+    },
+    "sponsor-1": {
+     "identity": "sponsor-1",
+     "modules": [
+      {
+       "type": "kpi_exceptions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "decisions_due",
+       "title": null,
+       "items": [
+        {
+         "module": "decisions_due",
+         "record": "decision-4",
+         "reason": "Escalated. Decision needed by day 11.",
+         "summary": "Approve a day 14 pilot with full delivery on day 18, or hold the whole feature to day 18",
+         "basis": "proposal",
+         "evidence": [
+          "commitment-17",
+          "forecast-412",
+          "objective-3",
+          "proposal-pilot-1"
+         ],
+         "flagged": true
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [
+      {
+       "module": "decisions_due",
+       "record": "decision-4",
+       "reason": "Escalated. Decision needed by day 11."
+      }
+     ],
+     "decisions_due": [
+      "decision-4"
+     ],
+     "action": {
+      "id": "approve_within_delegated_authority_or_request_another_option",
+      "label": "Approve the scope tradeoff within delegated authority or request another option",
+      "target": "decision-4"
+     },
+     "records_visible": 10,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "open"
+      },
+      "decision-4": {
+       "summary": "Approve a day 14 pilot with full delivery on day 18, or hold the whole feature to day 18",
+       "basis": "proposal",
+       "kind": "decision",
+       "status": "requested"
+      },
+      "forecast-412": {
+       "summary": "Engineering confirms full delivery on day 18",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "confirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "proposal-pilot-1": {
+       "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+       "basis": "proposal",
+       "kind": "proposal",
+       "status": "proposed"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "status": "active"
+      }
+     ]
+    },
+    "outsider-1": {
+     "identity": "outsider-1",
+     "modules": [
+      {
+       "type": "intake_queue",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [],
+     "decisions_due": [],
+     "action": null,
+     "records_visible": 0,
+     "records": {},
+     "promises": []
+    }
+   }
+  },
+  {
+   "id": "resolved",
+   "day": 11,
+   "story": "The sponsor approves the pilot internally. The customer hasn't answered yet, so the original promise stays exactly as it was.",
+   "views": {
+    "eng-1": {
+     "identity": "eng-1",
+     "modules": [
+      {
+       "type": "agile_board",
+       "title": null,
+       "items": [
+        {
+         "module": "agile_board",
+         "record": "work-412",
+         "reason": null,
+         "summary": "Portal single sign-on authentication change (PLAT-412)",
+         "basis": "observed",
+         "evidence": [
+          "commitment-17",
+          "objective-3",
+          "proposal-pilot-1"
+         ],
+         "flagged": false
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "review_inbox",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [
+        {
+         "module": "what_changed",
+         "record": "proposal-pilot-1",
+         "reason": "Proposed scope change.",
+         "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+         "basis": "proposal",
+         "evidence": [
+          "objective-3",
+          "work-412"
+         ],
+         "flagged": true
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [
+      {
+       "module": "what_changed",
+       "record": "proposal-pilot-1",
+       "reason": "Proposed scope change."
+      }
+     ],
+     "decisions_due": [],
+     "action": {
+      "id": "acknowledge_scope_change",
+      "label": "Review the proposed scope change",
+      "target": "proposal-pilot-1"
+     },
+     "records_visible": 12,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "addressed"
+      },
+      "decision-4": {
+       "summary": "Approved: day 14 pilot with full delivery on day 18. Awaiting customer confirmation",
+       "basis": "decision",
+       "kind": "decision",
+       "status": "awaiting_customer_confirmation"
+      },
+      "followup-1": {
+       "summary": "Confirm the day 14 pilot and day 18 full delivery with the customer",
+       "basis": "decision",
+       "kind": "followup",
+       "status": "open"
+      },
+      "forecast-412": {
+       "summary": "Engineering confirms full delivery on day 18",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "confirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "note-eng-1": {
+       "summary": "Draft thought: ask the platform contractor for review help if the date gets tight",
+       "basis": "inference",
+       "kind": "note",
+       "status": "draft"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "proposal-pilot-1": {
+       "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+       "basis": "proposal",
+       "kind": "proposal",
+       "status": "approved_internally"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "status": "active"
+      }
+     ]
+    },
+    "prod-1": {
+     "identity": "prod-1",
+     "modules": [
+      {
+       "type": "roadmap",
+       "title": null,
+       "items": [
+        {
+         "module": "roadmap",
+         "record": "proposal-pilot-1",
+         "reason": "Split release.",
+         "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+         "basis": "proposal",
+         "evidence": [
+          "objective-3",
+          "work-412"
+         ],
+         "flagged": true
+        },
+        {
+         "module": "roadmap",
+         "record": "work-412",
+         "reason": null,
+         "summary": "Portal single sign-on authentication change (PLAT-412)",
+         "basis": "observed",
+         "evidence": [
+          "commitment-17",
+          "objective-3",
+          "proposal-pilot-1"
+         ],
+         "flagged": false
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "idea_intake",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [
+      {
+       "module": "roadmap",
+       "record": "proposal-pilot-1",
+       "reason": "Split release."
+      }
+     ],
+     "decisions_due": [],
+     "action": {
+      "id": "plan_split_release",
+      "label": "Plan the split release",
+      "target": "proposal-pilot-1"
+     },
+     "records_visible": 11,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "addressed"
+      },
+      "decision-4": {
+       "summary": "Approved: day 14 pilot with full delivery on day 18. Awaiting customer confirmation",
+       "basis": "decision",
+       "kind": "decision",
+       "status": "awaiting_customer_confirmation"
+      },
+      "followup-1": {
+       "summary": "Confirm the day 14 pilot and day 18 full delivery with the customer",
+       "basis": "decision",
+       "kind": "followup",
+       "status": "open"
+      },
+      "forecast-412": {
+       "summary": "Engineering confirms full delivery on day 18",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "confirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "proposal-pilot-1": {
+       "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+       "basis": "proposal",
+       "kind": "proposal",
+       "status": "approved_internally"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "status": "active"
+      }
+     ]
+    },
+    "proj-1": {
+     "identity": "proj-1",
+     "modules": [
+      {
+       "type": "ondatrace_today",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "dependency_map",
+       "title": null,
+       "items": [
+        {
+         "module": "dependency_map",
+         "record": "commitment-17",
+         "reason": null,
+         "summary": "Enable SSO for the portal customer by day 14",
+         "basis": "promise",
+         "evidence": [
+          "approved-brief-7",
+          "decision-4",
+          "objective-3",
+          "work-412"
+         ],
+         "flagged": false
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "decision_log",
+       "title": null,
+       "items": [
+        {
+         "module": "decision_log",
+         "record": "decision-4",
+         "reason": null,
+         "summary": "Approved: day 14 pilot with full delivery on day 18. Awaiting customer confirmation",
+         "basis": "decision",
+         "evidence": [
+          "commitment-17",
+          "followup-1",
+          "forecast-412",
+          "objective-3",
+          "proposal-pilot-1"
+         ],
+         "flagged": false
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "status_draft",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [
+        {
+         "module": "waiting_on_others",
+         "record": "followup-1",
+         "reason": "Customer follow-up.",
+         "summary": "Confirm the day 14 pilot and day 18 full delivery with the customer",
+         "basis": "decision",
+         "evidence": [
+          "decision-4"
+         ],
+         "flagged": true
+        }
+       ],
+       "empty": false
+      }
+     ],
+     "highlights": [
+      {
+       "module": "waiting_on_others",
+       "record": "followup-1",
+       "reason": "Customer follow-up."
+      }
+     ],
+     "decisions_due": [],
+     "action": {
+      "id": "track_customer_follow_up",
+      "label": "Track the customer follow-up",
+      "target": "followup-1"
+     },
+     "records_visible": 11,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "addressed"
+      },
+      "decision-4": {
+       "summary": "Approved: day 14 pilot with full delivery on day 18. Awaiting customer confirmation",
+       "basis": "decision",
+       "kind": "decision",
+       "status": "awaiting_customer_confirmation"
+      },
+      "followup-1": {
+       "summary": "Confirm the day 14 pilot and day 18 full delivery with the customer",
+       "basis": "decision",
+       "kind": "followup",
+       "status": "open"
+      },
+      "forecast-412": {
+       "summary": "Engineering confirms full delivery on day 18",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "confirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "proposal-pilot-1": {
+       "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+       "basis": "proposal",
+       "kind": "proposal",
+       "status": "approved_internally"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "status": "active"
+      }
+     ]
+    },
+    "sponsor-1": {
+     "identity": "sponsor-1",
+     "modules": [
+      {
+       "type": "kpi_exceptions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "decisions_due",
+       "title": null,
+       "items": [
+        {
+         "module": "decisions_due",
+         "record": "decision-4",
+         "reason": "Awaiting customer confirmation.",
+         "summary": "Approved: day 14 pilot with full delivery on day 18. Awaiting customer confirmation",
+         "basis": "decision",
+         "evidence": [
+          "commitment-17",
+          "followup-1",
+          "forecast-412",
+          "objective-3",
+          "proposal-pilot-1"
+         ],
+         "flagged": true
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [
+      {
+       "module": "decisions_due",
+       "record": "decision-4",
+       "reason": "Awaiting customer confirmation."
+      }
+     ],
+     "decisions_due": [],
+     "action": null,
+     "records_visible": 11,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "addressed"
+      },
+      "decision-4": {
+       "summary": "Approved: day 14 pilot with full delivery on day 18. Awaiting customer confirmation",
+       "basis": "decision",
+       "kind": "decision",
+       "status": "awaiting_customer_confirmation"
+      },
+      "followup-1": {
+       "summary": "Confirm the day 14 pilot and day 18 full delivery with the customer",
+       "basis": "decision",
+       "kind": "followup",
+       "status": "open"
+      },
+      "forecast-412": {
+       "summary": "Engineering confirms full delivery on day 18",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "confirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "proposal-pilot-1": {
+       "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+       "basis": "proposal",
+       "kind": "proposal",
+       "status": "approved_internally"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Enable SSO for the portal customer by day 14",
+       "status": "active"
+      }
+     ]
+    },
+    "outsider-1": {
+     "identity": "outsider-1",
+     "modules": [
+      {
+       "type": "intake_queue",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [],
+     "decisions_due": [],
+     "action": null,
+     "records_visible": 0,
+     "records": {},
+     "promises": []
+    }
+   }
+  },
+  {
+   "id": "customer_confirmed",
+   "day": 12,
+   "story": "The account owner records that the customer accepted. Only now does the promise change.",
+   "views": {
+    "eng-1": {
+     "identity": "eng-1",
+     "modules": [
+      {
+       "type": "agile_board",
+       "title": null,
+       "items": [
+        {
+         "module": "agile_board",
+         "record": "work-412",
+         "reason": null,
+         "summary": "Portal single sign-on authentication change (PLAT-412)",
+         "basis": "observed",
+         "evidence": [
+          "commitment-17",
+          "objective-3",
+          "proposal-pilot-1"
+         ],
+         "flagged": false
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "review_inbox",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [
+        {
+         "module": "what_changed",
+         "record": "proposal-pilot-1",
+         "reason": "Proposed scope change.",
+         "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+         "basis": "proposal",
+         "evidence": [
+          "objective-3",
+          "work-412"
+         ],
+         "flagged": true
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [
+      {
+       "module": "what_changed",
+       "record": "proposal-pilot-1",
+       "reason": "Proposed scope change."
+      }
+     ],
+     "decisions_due": [],
+     "action": {
+      "id": "acknowledge_scope_change",
+      "label": "Review the proposed scope change",
+      "target": "proposal-pilot-1"
+     },
+     "records_visible": 12,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Pilot SSO for the portal customer by day 14, with full SSO by day 18",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "addressed"
+      },
+      "decision-4": {
+       "summary": "Approved: day 14 pilot with full delivery on day 18. Customer confirmed",
+       "basis": "decision",
+       "kind": "decision",
+       "status": "closed"
+      },
+      "followup-1": {
+       "summary": "Confirm the day 14 pilot and day 18 full delivery with the customer",
+       "basis": "decision",
+       "kind": "followup",
+       "status": "done"
+      },
+      "forecast-412": {
+       "summary": "Engineering confirms full delivery on day 18",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "confirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "note-eng-1": {
+       "summary": "Draft thought: ask the platform contractor for review help if the date gets tight",
+       "basis": "inference",
+       "kind": "note",
+       "status": "draft"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "proposal-pilot-1": {
+       "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+       "basis": "proposal",
+       "kind": "proposal",
+       "status": "approved_internally"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Pilot SSO for the portal customer by day 14, with full SSO by day 18",
+       "status": "active"
+      }
+     ]
+    },
+    "prod-1": {
+     "identity": "prod-1",
+     "modules": [
+      {
+       "type": "roadmap",
+       "title": null,
+       "items": [
+        {
+         "module": "roadmap",
+         "record": "proposal-pilot-1",
+         "reason": "Split release.",
+         "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+         "basis": "proposal",
+         "evidence": [
+          "objective-3",
+          "work-412"
+         ],
+         "flagged": true
+        },
+        {
+         "module": "roadmap",
+         "record": "work-412",
+         "reason": null,
+         "summary": "Portal single sign-on authentication change (PLAT-412)",
+         "basis": "observed",
+         "evidence": [
+          "commitment-17",
+          "objective-3",
+          "proposal-pilot-1"
+         ],
+         "flagged": false
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "idea_intake",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [
+      {
+       "module": "roadmap",
+       "record": "proposal-pilot-1",
+       "reason": "Split release."
+      }
+     ],
+     "decisions_due": [],
+     "action": {
+      "id": "plan_split_release",
+      "label": "Plan the split release",
+      "target": "proposal-pilot-1"
+     },
+     "records_visible": 11,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Pilot SSO for the portal customer by day 14, with full SSO by day 18",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "addressed"
+      },
+      "decision-4": {
+       "summary": "Approved: day 14 pilot with full delivery on day 18. Customer confirmed",
+       "basis": "decision",
+       "kind": "decision",
+       "status": "closed"
+      },
+      "followup-1": {
+       "summary": "Confirm the day 14 pilot and day 18 full delivery with the customer",
+       "basis": "decision",
+       "kind": "followup",
+       "status": "done"
+      },
+      "forecast-412": {
+       "summary": "Engineering confirms full delivery on day 18",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "confirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "proposal-pilot-1": {
+       "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+       "basis": "proposal",
+       "kind": "proposal",
+       "status": "approved_internally"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Pilot SSO for the portal customer by day 14, with full SSO by day 18",
+       "status": "active"
+      }
+     ]
+    },
+    "proj-1": {
+     "identity": "proj-1",
+     "modules": [
+      {
+       "type": "ondatrace_today",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "dependency_map",
+       "title": null,
+       "items": [
+        {
+         "module": "dependency_map",
+         "record": "commitment-17",
+         "reason": null,
+         "summary": "Pilot SSO for the portal customer by day 14, with full SSO by day 18",
+         "basis": "promise",
+         "evidence": [
+          "approved-brief-7",
+          "decision-4",
+          "objective-3",
+          "work-412"
+         ],
+         "flagged": false
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "decision_log",
+       "title": null,
+       "items": [
+        {
+         "module": "decision_log",
+         "record": "decision-4",
+         "reason": null,
+         "summary": "Approved: day 14 pilot with full delivery on day 18. Customer confirmed",
+         "basis": "decision",
+         "evidence": [
+          "commitment-17",
+          "followup-1",
+          "forecast-412",
+          "objective-3",
+          "proposal-pilot-1"
+         ],
+         "flagged": false
+        }
+       ],
+       "empty": false
+      },
+      {
+       "type": "status_draft",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [],
+     "decisions_due": [],
+     "action": null,
+     "records_visible": 11,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Pilot SSO for the portal customer by day 14, with full SSO by day 18",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "addressed"
+      },
+      "decision-4": {
+       "summary": "Approved: day 14 pilot with full delivery on day 18. Customer confirmed",
+       "basis": "decision",
+       "kind": "decision",
+       "status": "closed"
+      },
+      "followup-1": {
+       "summary": "Confirm the day 14 pilot and day 18 full delivery with the customer",
+       "basis": "decision",
+       "kind": "followup",
+       "status": "done"
+      },
+      "forecast-412": {
+       "summary": "Engineering confirms full delivery on day 18",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "confirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "proposal-pilot-1": {
+       "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+       "basis": "proposal",
+       "kind": "proposal",
+       "status": "approved_internally"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Pilot SSO for the portal customer by day 14, with full SSO by day 18",
+       "status": "active"
+      }
+     ]
+    },
+    "sponsor-1": {
+     "identity": "sponsor-1",
+     "modules": [
+      {
+       "type": "kpi_exceptions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "decisions_due",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [],
+     "decisions_due": [],
+     "action": null,
+     "records_visible": 11,
+     "records": {
+      "approved-brief-7": {
+       "summary": "Approved customer brief: single sign-on expected by day 14",
+       "basis": "observed",
+       "kind": "evidence",
+       "status": "verified"
+      },
+      "commitment-17": {
+       "summary": "Pilot SSO for the portal customer by day 14, with full SSO by day 18",
+       "basis": "promise",
+       "kind": "commitment",
+       "status": "active"
+      },
+      "conflict-1": {
+       "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+       "basis": "inference",
+       "kind": "conflict",
+       "status": "addressed"
+      },
+      "decision-4": {
+       "summary": "Approved: day 14 pilot with full delivery on day 18. Customer confirmed",
+       "basis": "decision",
+       "kind": "decision",
+       "status": "closed"
+      },
+      "followup-1": {
+       "summary": "Confirm the day 14 pilot and day 18 full delivery with the customer",
+       "basis": "decision",
+       "kind": "followup",
+       "status": "done"
+      },
+      "forecast-412": {
+       "summary": "Engineering confirms full delivery on day 18",
+       "basis": "forecast",
+       "kind": "forecast",
+       "status": "confirmed"
+      },
+      "metric-portal-plan": {
+       "summary": "Portal plan status: green",
+       "basis": "observed",
+       "kind": "metric",
+       "status": "green"
+      },
+      "objective-3": {
+       "summary": "Deliver the customer portal to Acme with single sign-on",
+       "basis": "decision",
+       "kind": "objective",
+       "status": "active"
+      },
+      "obs-sprint-move-1": {
+       "summary": "PLAT-412 moved to a sprint ending on day 22",
+       "basis": "observed",
+       "kind": "observation",
+       "status": "recorded"
+      },
+      "proposal-pilot-1": {
+       "summary": "Pilot the core sign-in flow by day 14 and deliver the full feature by day 18",
+       "basis": "proposal",
+       "kind": "proposal",
+       "status": "approved_internally"
+      },
+      "work-412": {
+       "summary": "Portal single sign-on authentication change (PLAT-412)",
+       "basis": "observed",
+       "kind": "work_item",
+       "status": "in_sprint"
+      }
+     },
+     "promises": [
+      {
+       "summary": "Pilot SSO for the portal customer by day 14, with full SSO by day 18",
+       "status": "active"
+      }
+     ]
+    },
+    "outsider-1": {
+     "identity": "outsider-1",
+     "modules": [
+      {
+       "type": "intake_queue",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "what_changed",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "my_next_actions",
+       "title": null,
+       "items": [],
+       "empty": true
+      },
+      {
+       "type": "waiting_on_others",
+       "title": null,
+       "items": [],
+       "empty": true
+      }
+     ],
+     "highlights": [],
+     "decisions_due": [],
+     "action": null,
+     "records_visible": 0,
+     "records": {},
+     "promises": []
+    }
+   }
+  }
+ ],
+ "labels": {
+  "agile_board": "Agile board",
+  "review_inbox": "Review inbox",
+  "idea_intake": "Idea intake",
+  "roadmap": "Roadmap",
+  "ondatrace_today": "Today",
+  "dependency_map": "Dependency map",
+  "decision_log": "Decision log",
+  "status_draft": "Status draft",
+  "kpi_exceptions": "KPI exceptions",
+  "decisions_due": "Decisions due",
+  "intake_queue": "Intake queue",
+  "recurring_checklist": "Recurring checklist",
+  "what_changed": "What changed?",
+  "my_next_actions": "My next actions",
+  "waiting_on_others": "Waiting on others"
+ }
+}</script>
+<script>
+{
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const EMPTY = {review_inbox:'nothing waiting',decisions_due:'no decisions due',kpi_exceptions:'no exceptions',waiting_on_others:'nothing outstanding',what_changed:'no changes that affect you',my_next_actions:'see the next step',intake_queue:'nothing new'};
+  let person = 'proj-1', phase = 0;
+  try { const s = JSON.parse(localStorage.getItem('owa-demo') || '{}'); if (D.people.some(p => p.id === s.person)) person = s.person; if (D.phases[s.phase]) phase = s.phase; } catch (e) {}
+
+  function controls() {
+    $('people').innerHTML = '<span class="lbl">Viewing as</span>' + D.people.map(p =>
+      `<button class="chip" data-p="${esc(p.id)}" aria-pressed="${p.id === person}">${esc(p.name)}<small>${esc(p.role)}${p.id === 'outsider-1' ? ', not on the project' : ''}</small></button>`).join('');
+    $('days').innerHTML = D.phases.map((ph, i) =>
+      `<button class="day" data-i="${i}" aria-pressed="${i === phase}">Day ${esc(ph.day)}</button>`).join('');
+    $('story').textContent = D.phases[phase].story;
+  }
+
+  function hub() {
+    const v = D.phases[phase].views[person];
+    const who = D.people.find(p => p.id === person);
+    const next = $('next');
+    next.classList.toggle('quiet', !v.action);
+    $('nexttext').textContent = v.action ? v.action.label : 'Nothing needs you right now.';
+    $('nextwho').textContent = `${who.name}'s next step`;
+    $('count').textContent = v.records_visible;
+    const full = v.modules.filter(m => !m.empty), empty = v.modules.filter(m => m.empty);
+    const label = m => m.title || D.labels[m.type] || m.type;
+    let html = full.map(m => `<div class="mod"><h3>${esc(label(m))}</h3>${m.items.map(it =>
+      `<div class="item${it.flagged ? ' flag' : ''}">${it.reason ? `<div class="why">${esc(it.reason)}</div>` : ''}<div>${esc(it.summary)} <span class="basis">${esc(it.basis)}</span></div>${it.evidence.length ? `<ul class="links">${it.evidence.map(r => `<li>${esc(v.records[r].summary)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`).join('');
+    if (!full.length && !v.records_visible) html = `<div class="nothing">No shared records here. ${esc(who.name)} isn't part of this project, so the hub shows no project, no counts and no search results from it.</div>`;
+    html += `<div class="empties">${empty.map(m => `<span class="empty">${esc(label(m))}: ${esc(EMPTY[m.type] || 'nothing here')}</span>`).join('')}</div>`;
+    $('mods').innerHTML = html;
+    $('promisecard').hidden = !v.promises.length;
+    $('promise').innerHTML = v.promises.map(p => `<p style="margin:0">${esc(p.summary)}</p>`).join('');
+  }
+
+  function render() { controls(); hub(); try { localStorage.setItem('owa-demo', JSON.stringify({person, phase})); } catch (e) {} }
+
+  $('people').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { person = b.dataset.p; render(); } });
+  $('days').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { phase = +b.dataset.i; render(); } });
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,textarea')) return;
+    if (e.key === 'ArrowRight' && phase < D.phases.length - 1) { phase++; render(); }
+    if (e.key === 'ArrowLeft' && phase > 0) { phase--; render(); }
+  });
+  render();
+}
+</script>
+</body>
+</html>

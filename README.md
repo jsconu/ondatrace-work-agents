@@ -4,7 +4,7 @@ An AI workspace that understands your job and connects your work to the rest of 
 
 You tell your assistant what you're responsible for. It builds a work hub around those responsibilities. You share the commitments other teams depend on, and you see when their decisions change your work.
 
-**Status: early build.** What exists today is the Acme story written as fixtures with expected results, the shared record contracts, and the profile and hub composer behind the interview skill, all with tests. There's no packaged skill or clickable demo yet. The full plan is in [docs/PLAN.md](docs/PLAN.md).
+**Status: early build.** What exists today is the Acme story written as fixtures with expected results, the shared record contracts, and the profile and hub composer behind the interview skill, and a demo page where you switch between five people as the story unfolds, all with tests. There's no packaged skill yet. The full plan is in [docs/PLAN.md](docs/PLAN.md).
 
 ## The idea in one example
 
@@ -31,7 +31,8 @@ When the decision comes back, it flows through the same workspaces. Nothing is w
 | `modules/registry.json` | The fixed list of hub module types and the responsibility signals that choose them |
 | `skills/work-hub/SKILL.md` | Interview, preview, edit and save instructions for the assistant |
 | `profiles/` | Editable starting profiles: the four Acme roles, a hybrid lead, an engineer on incident duty and an operations coordinator |
-| `renderers/markdown.py` | The profile and hub preview the person reviews |
+| `renderers/` | The profile preview, the Markdown hub snapshot and the demo page generator |
+| `demo/index.html` | The interactive demo, built from the fixtures by `python -m renderers.demo` |
 | `core/` | Access rules, contract validation, profile composition and a small event replay for fixtures |
 | `examples/acme/` | Synthetic identities, baseline records, events and hand-written expected results |
 | `tests/` | Contract tests and the Acme scenario tests |
@@ -46,7 +47,10 @@ You need Python 3.10 or newer.
 pip install -r requirements.txt
 python -m unittest discover -s tests -t .
 python -m core.validate examples/acme
+python -m renderers.demo   # rebuilds demo/index.html
 ```
+
+Open `demo/index.html` in a browser to switch between the five people and step through days 9 to 12.
 
 ## What the tests check so far
 
@@ -62,14 +66,17 @@ python -m core.validate examples/acme
 - Inferred responsibilities shape nothing until the person says yes, and a profile can't be saved until it's confirmed.
 - A claimed decision right stays unusable until someone authorizes it.
 - Keep, move, remove and missing-work edits survive when the hub is regenerated.
+- Each hub's flagged items and next step match the expected results, and come from generic rules about record kinds and links, not from anything specific to Acme.
+- Every flagged item and linked record in a hub is one that person can read. The outsider's hub mentions nothing from the project.
+- The demo page can't drift from the fixtures. A test fails if it's out of date.
 
 ## Limits worth knowing
 
-The replay code applies fixtures so the tests can check expected results. It isn't change detection yet. The access rules are an in-memory model of the design, not a security boundary. A real deployment needs an authenticated service, tenant isolation and audit, which the plan covers under the organization rollout.
+The replay code applies fixtures so the tests can check expected results. It isn't change detection yet. The access rules are an in-memory model of the design, not a security boundary. The demo page bundles all five precomputed views, so its source shows everything. It demonstrates what each person would see, not how access is enforced. A real deployment needs an authenticated service, tenant isolation and audit, which the plan covers under the organization rollout.
 
 ## Build order
 
-The plan lists eight issues in build order. Issues 01 to 03 are done: fixtures, contracts, and the interview and profile editor. Next is rendering the first four hubs with real content from the Acme records.
+The plan lists eight issues in build order. Issues 01 to 04 are done: fixtures, contracts, the interview and profile editor, and the first four hubs. Next is change detection and decision follow-through, so conflicts and follow-ups are produced by code instead of written into the fixtures.
 
 ## Contributing a new occupation
 

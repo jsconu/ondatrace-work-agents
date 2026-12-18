@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ondatrace Work Agents demo</title>
+<meta name="claude:search" content="An interactive demo of Ondatrace Work Agents. Switch between five fictional people and step through four days of one project story to see how each person's work hub changes. Each hub shows a next step, flagged items and linked evidence, and one person outside the project sees nothing. Clean white page with a green next-step band, like a product dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e8f3ec);--soft:light-dark(#5b5f66,#9fb3a7);--line:light-dark(#e3e6ea,#1d3328);--mist:light-dark(#eafaf2,#0e2418);--green:#00a862;--on-green:#ffffff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding-block:28px 18px}
+header h1{font-size:clamp(32px,5vw,48px);max-width:18ch}
+header p{color:var(--soft);max-width:66ch;margin:12px 0 0}
+.note{font-size:13px;color:var(--soft);margin-top:8px}
+</style>
+<header class="wrap">
+  <h1>One sprint move, five different hubs</h1>
+  <p>Pick a person and step through the days. Everyone works from the same shared records, but each person sees them in a hub built for their job, with one next step. The last person isn't on the project and sees nothing at all.</p>
+  <div class="note">Fictional company, people and tickets.</div>
+</header>
+
+<style>
+.controls{display:grid;gap:14px;padding-block:16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.lbl{font-size:13px;color:var(--soft);width:100%}
+.chip{min-height:44px;padding:8px 14px;border:1px solid var(--line);background:var(--bg);border-radius:10px;text-align:left;line-height:1.2}
+.chip small{display:block;color:var(--soft);font-size:13px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true] small{color:inherit;opacity:.75}
+.days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.day{min-height:44px;padding:8px 10px;border:0;border-top:4px solid var(--line);background:none;text-align:left}
+.day[aria-pressed=true]{border-top-color:var(--green);font-weight:600}
+.story{margin:4px 0 0;max-width:80ch}
+</style>
+<section class="wrap controls" aria-label="Choose a person and a day">
+  <div class="row" id="people"><span class="lbl">Viewing as</span></div>
+  <div>
+    <span class="lbl">Day in the story</span>
+    <div class="days" id="days"></div>
+    <p class="story" id="story"></p>
+  </div>
+</section>
+
+<style>
+.next{background:var(--green);color:var(--on-green);margin-top:22px}
+.next .wrap{padding-top:22px;padding-bottom:22px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline}
+.next h2{font-size:clamp(24px,3.4vw,34px);flex:1 1 30ch}
+.next span{font-size:14px;opacity:.9}
+.next.quiet{background:var(--mist);color:var(--ink)}
+.hub{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;padding-block:24px 40px}
+@media(max-width:820px){.hub{grid-template-columns:minmax(0,1fr)}}
+.mods{display:grid;gap:14px}
+.mod{border:1px solid var(--line);border-radius:12px;padding:16px}
+.mod h3{font-size:20px;margin-bottom:10px}
+.item{padding:10px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0;padding-top:0}
+.item.flag{border-left:4px solid var(--green);padding-left:12px;border-top:0;margin-top:6px}
+.why{font-weight:600}
+.basis{font-size:13px;color:var(--soft)}
+.links{margin:6px 0 0;padding-left:18px;font-size:14px;color:var(--soft)}
+.empties{display:flex;flex-wrap:wrap;gap:8px}
+.empty{font-size:14px;color:var(--soft);border:1px dashed var(--line);border-radius:999px;padding:6px 12px}
+aside{display:grid;gap:14px;align-content:start}
+.card{background:var(--mist);border-radius:12px;padding:16px}
+.card h3{font-size:18px;margin-bottom:8px}
+.big{font-family:"Space Grotesk",Inter,sans-serif;font-size:44px;line-height:1}
+.nothing{padding:28px;border:1px dashed var(--line);border-radius:12px;color:var(--soft)}
+</style>
+<section class="next" id="next" aria-live="polite"><div class="wrap"><h2 id="nexttext"></h2><span id="nextwho"></span></div></section>
+<main class="wrap hub">
+  <div class="mods" id="mods"></div>
+  <aside>
+    <div class="card"><h3>Shared records this person can see</h3><div class="big" id="count"></div></div>
+    <div class="card" id="promisecard"><h3>What the customer was promised</h3><div id="promise"></div></div>
+    <div class="card"><h3>Nothing happens on its own</h3><p style="margin:0">No ticket edits and no messages to the customer. Every change in this story was made by a person.</p></div>
+  </aside>
+</main>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+{
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const EMPTY = {review_inbox:'nothing waiting',decisions_due:'no decisions due',kpi_exceptions:'no exceptions',waiting_on_others:'nothing outstanding',what_changed:'no changes that affect you',my_next_actions:'see the next step',intake_queue:'nothing new'};
+  let person = 'proj-1', phase = 0;
+  try { const s = JSON.parse(localStorage.getItem('owa-demo') || '{}'); if (D.people.some(p => p.id === s.person)) person = s.person; if (D.phases[s.phase]) phase = s.phase; } catch (e) {}
+
+  function controls() {
+    $('people').innerHTML = '<span class="lbl">Viewing as</span>' + D.people.map(p =>
+      `<button class="chip" data-p="${esc(p.id)}" aria-pressed="${p.id === person}">${esc(p.name)}<small>${esc(p.role)}${p.id === 'outsider-1' ? ', not on the project' : ''}</small></button>`).join('');
+    $('days').innerHTML = D.phases.map((ph, i) =>
+      `<button class="day" data-i="${i}" aria-pressed="${i === phase}">Day ${esc(ph.day)}</button>`).join('');
+    $('story').textContent = D.phases[phase].story;
+  }
+
+  function hub() {
+    const v = D.phases[phase].views[person];
+    const who = D.people.find(p => p.id === person);
+    const next = $('next');
+    next.classList.toggle('quiet', !v.action);
+    $('nexttext').textContent = v.action ? v.action.label : 'Nothing needs you right now.';
+    $('nextwho').textContent = `${who.name}'s next step`;
+    $('count').textContent = v.records_visible;
+    const full = v.modules.filter(m => !m.empty), empty = v.modules.filter(m => m.empty);
+    const label = m => m.title || D.labels[m.type] || m.type;
+    let html = full.map(m => `<div class="mod"><h3>${esc(label(m))}</h3>${m.items.map(it =>
+      `<div class="item${it.flagged ? ' flag' : ''}">${it.reason ? `<div class="why">${esc(it.reason)}</div>` : ''}<div>${esc(it.summary)} <span class="basis">${esc(it.basis)}</span></div>${it.evidence.length ? `<ul class="links">${it.evidence.map(r => `<li>${esc(v.records[r].summary)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`).join('');
+    if (!full.length && !v.records_visible) html = `<div class="nothing">No shared records here. ${esc(who.name)} isn't part of this project, so the hub shows no project, no counts and no search results from it.</div>`;
+    html += `<div class="empties">${empty.map(m => `<span class="empty">${esc(label(m))}: ${esc(EMPTY[m.type] || 'nothing here')}</span>`).join('')}</div>`;
+    $('mods').innerHTML = html;
+    $('promisecard').hidden = !v.promises.length;
+    $('promise').innerHTML = v.promises.map(p => `<p style="margin:0">${esc(p.summary)}</p>`).join('');
+  }
+
+  function render() { controls(); hub(); try { localStorage.setItem('owa-demo', JSON.stringify({person, phase})); } catch (e) {} }
+
+  $('people').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { person = b.dataset.p; render(); } });
+  $('days').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { phase = +b.dataset.i; render(); } });
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,textarea')) return;
+    if (e.key === 'ArrowRight' && phase < D.phases.length - 1) { phase++; render(); }
+    if (e.key === 'ArrowLeft' && phase > 0) { phase--; render(); }
+  });
+  render();
+}
+</script>
+</body>
+</html>

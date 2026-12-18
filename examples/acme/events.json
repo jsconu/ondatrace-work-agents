@@ -20,9 +20,14 @@
             "owner": "eng-1",
             "audience": "portal-launch-group",
             "status": "in_sprint",
-            "supports": ["objective-3"],
+            "supports": [
+              "objective-3"
+            ],
             "updated_day": 9,
-            "data": { "ticket": "PLAT-412", "sprint_end_day": 22 }
+            "data": {
+              "ticket": "PLAT-412",
+              "sprint_end_day": 22
+            }
           }
         },
         {
@@ -36,9 +41,14 @@
             "owner": "eng-1",
             "audience": "portal-launch-group",
             "status": "recorded",
-            "about": ["work-412"],
+            "about": [
+              "work-412"
+            ],
             "updated_day": 9,
-            "source": { "id": "sprint-board/PLAT-412", "revision": "rev-5" }
+            "source": {
+              "id": "sprint-board/PLAT-412",
+              "revision": "rev-5"
+            }
           }
         },
         {
@@ -52,9 +62,14 @@
             "owner": "eng-1",
             "audience": "portal-launch-group",
             "status": "unconfirmed",
-            "about": ["work-412"],
+            "about": [
+              "work-412"
+            ],
             "updated_day": 9,
-            "data": { "sprint_end_day": 22, "confirmed_day": null }
+            "data": {
+              "sprint_end_day": 22,
+              "confirmed_day": null
+            }
           }
         }
       ],
@@ -80,9 +95,14 @@
             "owner": "eng-1",
             "audience": "portal-launch-group",
             "status": "in_sprint",
-            "supports": ["objective-3"],
+            "supports": [
+              "objective-3"
+            ],
             "updated_day": 9,
-            "data": { "ticket": "PLAT-412", "sprint_end_day": 22 }
+            "data": {
+              "ticket": "PLAT-412",
+              "sprint_end_day": 22
+            }
           }
         }
       ],
@@ -108,7 +128,10 @@
             "owner": "account-owner-2",
             "audience": "portal-launch-group",
             "status": "open",
-            "about": ["commitment-17", "forecast-412"],
+            "about": [
+              "commitment-17",
+              "forecast-412"
+            ],
             "updated_day": 9,
             "data": {
               "question": "Has engineering confirmed an earliest feasible date, and does the customer need full scope by day 14?",
@@ -139,9 +162,15 @@
             "owner": "eng-1",
             "audience": "portal-launch-group",
             "status": "confirmed",
-            "about": ["work-412"],
+            "about": [
+              "work-412"
+            ],
             "updated_day": 10,
-            "data": { "sprint_end_day": 22, "confirmed_day": 10, "full_delivery_day": 18 }
+            "data": {
+              "sprint_end_day": 22,
+              "confirmed_day": 10,
+              "full_delivery_day": 18
+            }
           }
         }
       ],
@@ -167,10 +196,17 @@
             "owner": "prod-1",
             "audience": "portal-launch-group",
             "status": "proposed",
-            "depends_on": ["work-412"],
-            "supports": ["objective-3"],
+            "depends_on": [
+              "work-412"
+            ],
+            "supports": [
+              "objective-3"
+            ],
             "updated_day": 10,
-            "data": { "pilot_day": 14, "full_delivery_day": 18 }
+            "data": {
+              "pilot_day": 14,
+              "full_delivery_day": 18
+            }
           }
         }
       ],
@@ -196,16 +232,27 @@
             "owner": "sponsor-1",
             "audience": "portal-launch-group",
             "status": "requested",
-            "depends_on": ["commitment-17"],
-            "supports": ["objective-3"],
-            "evidence": ["forecast-412", "proposal-pilot-1"],
+            "depends_on": [
+              "commitment-17"
+            ],
+            "supports": [
+              "objective-3"
+            ],
+            "evidence": [
+              "forecast-412",
+              "proposal-pilot-1"
+            ],
             "updated_day": 10,
             "data": {
               "deadline_day": 11,
-              "options": ["pilot-day-14-full-day-18", "hold-all-to-day-18"],
+              "options": [
+                "pilot-day-14-full-day-18",
+                "hold-all-to-day-18"
+              ],
               "recommendation": "pilot-day-14-full-day-18",
               "escalated": true,
-              "escalation_reason": "Impact on a customer promise is above project level authority"
+              "escalation_reason": "Impact on a customer promise is above project level authority",
+              "requested_by": "proj-1"
             }
           }
         }
@@ -218,7 +265,7 @@
       "day": 11,
       "actor": "sponsor-1",
       "type": "decision_approved",
-      "description": "Sponsor approves the pilot inside delegated authority. The customer has not answered yet, so the original promise stays as it is.",
+      "description": "Sponsor approves the pilot inside delegated authority. The customer has not answered yet, so the original promise stays as it is. The open conflict is marked addressed by the decision.",
       "dedupe_key": "decision/decision-4#2",
       "upserts": [
         {
@@ -232,17 +279,28 @@
             "owner": "sponsor-1",
             "audience": "portal-launch-group",
             "status": "awaiting_customer_confirmation",
-            "depends_on": ["commitment-17"],
-            "supports": ["objective-3"],
-            "evidence": ["forecast-412", "proposal-pilot-1"],
+            "depends_on": [
+              "commitment-17"
+            ],
+            "supports": [
+              "objective-3"
+            ],
+            "evidence": [
+              "forecast-412",
+              "proposal-pilot-1"
+            ],
             "updated_day": 11,
             "data": {
               "deadline_day": 11,
-              "options": ["pilot-day-14-full-day-18", "hold-all-to-day-18"],
+              "options": [
+                "pilot-day-14-full-day-18",
+                "hold-all-to-day-18"
+              ],
               "approved_option": "pilot-day-14-full-day-18",
               "approved_by": "sponsor-1",
               "approved_day": 11,
-              "within_delegated_authority": true
+              "within_delegated_authority": true,
+              "requested_by": "proj-1"
             }
           }
         },
@@ -257,10 +315,40 @@
             "owner": "prod-1",
             "audience": "portal-launch-group",
             "status": "approved_internally",
-            "depends_on": ["work-412"],
-            "supports": ["objective-3"],
+            "depends_on": [
+              "work-412"
+            ],
+            "supports": [
+              "objective-3"
+            ],
             "updated_day": 11,
-            "data": { "pilot_day": 14, "full_delivery_day": 18 }
+            "data": {
+              "pilot_day": 14,
+              "full_delivery_day": 18
+            }
+          }
+        },
+        {
+          "expected_version": 1,
+          "record": {
+            "id": "conflict-1",
+            "version": 2,
+            "kind": "conflict",
+            "summary": "Commitment due day 14 may not hold. Its dependency sits in a sprint ending day 22 with no confirmed date",
+            "basis": "inference",
+            "owner": "account-owner-2",
+            "audience": "portal-launch-group",
+            "status": "addressed",
+            "about": [
+              "commitment-17",
+              "forecast-412"
+            ],
+            "updated_day": 11,
+            "data": {
+              "question": "Has engineering confirmed an earliest feasible date, and does the customer need full scope by day 14?",
+              "evidence_quality": "low",
+              "addressed_by": "decision-4"
+            }
           }
         }
       ],
@@ -287,7 +375,9 @@
             "audience": "portal-launch-group",
             "status": "open",
             "due_day": 12,
-            "depends_on": ["decision-4"],
+            "depends_on": [
+              "decision-4"
+            ],
             "updated_day": 11
           }
         }
@@ -315,12 +405,22 @@
             "audience": "portal-launch-group",
             "due_day": 14,
             "status": "active",
-            "depends_on": ["work-412"],
-            "supports": ["objective-3"],
-            "evidence": ["approved-brief-7", "decision-4"],
+            "depends_on": [
+              "work-412"
+            ],
+            "supports": [
+              "objective-3"
+            ],
+            "evidence": [
+              "approved-brief-7",
+              "decision-4"
+            ],
             "supersedes": "commitment-17@3",
             "updated_day": 12,
-            "data": { "customer_response": "accepted", "full_delivery_day": 18 }
+            "data": {
+              "customer_response": "accepted",
+              "full_delivery_day": 18
+            }
           }
         },
         {
@@ -335,7 +435,9 @@
             "audience": "portal-launch-group",
             "status": "done",
             "due_day": 12,
-            "depends_on": ["decision-4"],
+            "depends_on": [
+              "decision-4"
+            ],
             "updated_day": 12
           }
         },
@@ -350,15 +452,23 @@
             "owner": "sponsor-1",
             "audience": "portal-launch-group",
             "status": "closed",
-            "depends_on": ["commitment-17"],
-            "supports": ["objective-3"],
-            "evidence": ["forecast-412", "proposal-pilot-1"],
+            "depends_on": [
+              "commitment-17"
+            ],
+            "supports": [
+              "objective-3"
+            ],
+            "evidence": [
+              "forecast-412",
+              "proposal-pilot-1"
+            ],
             "updated_day": 12,
             "data": {
               "approved_option": "pilot-day-14-full-day-18",
               "approved_by": "sponsor-1",
               "approved_day": 11,
-              "within_delegated_authority": true
+              "within_delegated_authority": true,
+              "requested_by": "proj-1"
             }
           }
         }
