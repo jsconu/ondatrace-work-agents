@@ -53,6 +53,8 @@ List responsibilities in priority order. The first one shapes the top of the hub
 
 Rules for the draft:
 
+- Ask which initiatives each responsibility covers. Put the confirmed record IDs in that responsibility's `scope` array. For example, someone might own product scope for `objective-payroll` and coordinate delivery for `objective-portal`. Keep those assignments separate. Use IDs from accessible records and ask about ambiguous matches. Leave unknown IDs out. Scope personalizes the hub and grants no access or decision rights.
+- In the preview, check each scope with the person. Update the IDs when their assignments change, even if their title stays the same.
 - Mark anything you inferred as `"source": "inferred"` with a `why` the person can check. Leave `confirmed` unset until they answer.
 - Record decisions they say they can make in `decision_limits` with `"authorized_by": null`. A claimed decision right is never used until someone with authority grants it.
 - Never score, rank or judge the person's performance. The profile describes work, not people.

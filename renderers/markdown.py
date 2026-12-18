@@ -25,7 +25,8 @@ def render_preview(profile: dict, registry: dict) -> str:
         if r["source"] == "inferred":
             state = {True: "you confirmed", False: "you said no"}.get(r.get("confirmed"), "needs your yes or no")
             mark = f" *(suggested, {state}: {r['why']})*"
-        lines.append(f"- {r['summary']}{mark}")
+        scope = " (covers " + ", ".join(r["scope"]) + ")" if r.get("scope") else ""
+        lines.append(f"- {r['summary']}{scope}{mark}")
     claimed = [d for d in profile.get("decision_limits", []) if d not in usable_decision_rights(profile)]
     if usable_decision_rights(profile) or claimed:
         lines += ["", "## Decisions you can make", ""]
