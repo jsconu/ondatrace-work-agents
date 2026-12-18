@@ -27,13 +27,14 @@ When the decision comes back, it flows through the same workspaces. Nothing is w
 | Path | What it holds |
 |---|---|
 | `docs/PLAN.md` | The product and engineering plan |
+| `docs/TEAM_PILOT.md` | How to run the team pilot on shared folders, and what it doesn't promise |
 | `schemas/` | JSON Schemas for shared records, identities and events |
 | `modules/registry.json` | The fixed list of hub module types and the responsibility signals that choose them |
 | `skills/work-hub/SKILL.md` | Interview, preview, edit and save instructions for the assistant |
 | `profiles/` | Editable starting profiles: the four Acme roles, a hybrid lead, an engineer on incident duty and an operations coordinator |
 | `renderers/` | The profile preview, the Markdown hub snapshot and the demo page generator |
 | `demo/index.html` | The interactive demo, built from the fixtures by `python -m renderers.demo` |
-| `core/` | Access rules, contract validation, profile composition, change detection and event replay |
+| `core/` | Access rules, contract validation, profile composition, change detection, event replay and approved team sharing |
 | `examples/acme/` | Synthetic identities, baseline records, events and hand-written expected results |
 | `tests/` | Contract tests and the Acme scenario tests |
 
@@ -77,6 +78,8 @@ Build the package with `python scripts/package_skill.py`, then add `dist/work-hu
 - Conflicts, customer follow-ups and decision closure are derived by code. The story data holds only what people did.
 - Replaying the whole story twice changes no record and sends no new alert. Alerts reach only people who can read the record.
 - A conflict never links evidence that some of its readers can't see.
+- A summary reaches a team folder only after the group's publisher approves it. Links some members can't see are left out, and a source marked no-redistribute can't be proposed.
+- Two edits to the same shared record from the same version are flagged, and neither overwrites the other.
 - The packaged skill, unzipped into an empty folder, takes a fresh user from a pasted work sample to a confirmed profile and a hub. New work and finished items show up on the next refresh, and layout edits survive.
 
 ## Limits worth knowing
@@ -85,7 +88,7 @@ Change detection covers one pattern so far: a promise that depends on work whose
 
 ## Build order
 
-The plan lists eight issues in build order. Issues 01 to 06 are done: fixtures, contracts, the interview and profile editor, the first four hubs, change detection with decision follow-through, and the single-user skill. Next is a team pilot with approved sharing.
+The plan lists eight issues in build order. Issues 01 to 07 are done: fixtures, contracts, the interview and profile editor, the first four hubs, change detection with decision follow-through, the single-user skill, and approved team sharing. Next is testing the boundary a hosted service would need before the organization rollout.
 
 ## Contributing a new occupation
 
