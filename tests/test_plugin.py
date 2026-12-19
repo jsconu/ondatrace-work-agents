@@ -22,7 +22,7 @@ class PluginFolder(unittest.TestCase):
     def test_generated_files_are_current(self):
         expected = plugin_files()
         on_disk = {p.relative_to(PLUGIN).as_posix() for p in PLUGIN.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
-        self.assertEqual(on_disk, set(expected) | {".claude-plugin/plugin.json", "README.md", "PRIVACY.md"})
+        self.assertEqual(on_disk, set(expected) | {".claude-plugin/plugin.json", ".claude-plugin/icon.png", "README.md", "PRIVACY.md"})
         for name, content in expected.items():
             self.assertEqual(text(PLUGIN / name), content, f"{name} is out of date. Run python scripts/package_skill.py")
 
