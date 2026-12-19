@@ -1,0 +1,15 @@
+{
+  "name": "ondatrace-org-agents",
+  "displayName": "Ondatrace Org Agents",
+  "version": "0.1.2",
+  "description": "Build a work hub around what you're responsible for, refresh it as a morning brief, and share approved summaries with your team through a folder you control. Writes files to the folders you choose. Sends no messages, deletes nothing and doesn't change who has access.",
+  "author": {
+    "name": "Ondatrace",
+    "url": "https://ondatrace.com"
+  },
+  "homepage": "https://ondatrace.com/#org-agents",
+  "repository": "https://github.com/jsconu/ondatrace-work-agents",
+  "license": "AGPL-3.0-only",
+  "privacyPolicyUrl": "https://github.com/jsconu/ondatrace-work-agents/blob/main/plugin/PRIVACY.md",
+  "keywords": ["work-hub", "morning-brief", "responsibilities", "team-sharing", "project-management"]
+}

@@ -2,7 +2,7 @@
 
 ## Reporting a problem
 
-Please report a vulnerability through GitHub's private vulnerability reporting for this repository (the Security tab, then "Report a vulnerability"). Don't open a public issue for it.
+Please email ondatrace@ondatrace.com with "Security" in the subject line. Don't open a public issue for it.
 
 ## What counts
 

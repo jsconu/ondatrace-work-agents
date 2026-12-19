@@ -20,7 +20,7 @@ Commands:
 Team commands (shared folders, see docs/TEAM_PILOT.md in the repository):
   team-init --team PATH --group G --members a,b,c --publisher ID   publisher sets up a group folder
   join      --team PATH --group G             add a group folder you belong to
-  share     RECORD_ID --team PATH --group G --summary TEXT [--field KEY]  propose a summary
+  share     RECORD_ID --team PATH --group G --summary TEXT [--field KEY] [--preview]  propose a summary
   pending   --team PATH --group G             proposals waiting for the publisher
   approve   PROPOSAL_FILE                     publisher approves and publishes one proposal
 
@@ -49,19 +49,19 @@ from renderers.hub_markdown import render_hub  # noqa: E402
 from renderers.markdown import render_preview  # noqa: E402
 
 LIB = Path(sys.modules["core"].__file__).resolve().parent.parent
-REGISTRY = json.loads((LIB / "modules" / "registry.json").read_text())
+REGISTRY = json.loads((LIB / "modules" / "registry.json").read_text(encoding="utf-8"))
 
 
 def _read(path: Path, default=None):
-    return json.loads(path.read_text()) if path.exists() else default
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
 
 def _write(path: Path, data) -> None:
-    path.write_text(json.dumps(data, indent=2) + "\n")
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def _input(arg: str):
-    text = sys.stdin.read() if arg == "-" else Path(arg).read_text()
+    text = sys.stdin.read() if arg == "-" else Path(arg).read_text(encoding="utf-8")
     return json.loads(text)
 
 
@@ -176,7 +176,9 @@ def cmd_join(args, folder: Path) -> str:
 
 def cmd_share(args, folder: Path) -> str:
     handle, text = _workspace(folder).share(args.record, TeamFolderSource(args.team, args.group),
-                                            args.summary, args.field or ())
+                                            args.summary, args.field or (), submit=not args.preview)
+    if args.preview:
+        return text + "\nPreview only. Nothing was written."
     return text + f"\nProposal saved for the publisher: {handle}"
 
 
@@ -253,9 +255,13 @@ def main(argv=None) -> int:
     p = sub.add_parser("join"); p.add_argument("--team", required=True); p.add_argument("--group", required=True)
     p = sub.add_parser("share"); p.add_argument("record"); p.add_argument("--team", required=True)
     p.add_argument("--group", required=True); p.add_argument("--summary", required=True); p.add_argument("--field", action="append")
+    p.add_argument("--preview", action="store_true", help="show what would be proposed and write nothing")
     p = sub.add_parser("pending"); p.add_argument("--team", required=True); p.add_argument("--group", required=True)
     p = sub.add_parser("approve"); p.add_argument("proposal")
     args = parser.parse_args(argv)
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")  # Windows defaults to a local code page
     handler = globals()[f"cmd_{args.command.replace('-', '_')}"]
     before = _snapshot(_watched(args)) if args.command != "init" else {}
     try:

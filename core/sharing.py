@@ -102,7 +102,8 @@ def preview(proposal: dict, model: dict) -> str:
         lines.append("  Structured fields shared with it: " + ", ".join(f"{k}={v}" for k, v in sorted(data.items())))
     if proposal["dropped"]:
         lines.append(f"  Left out because not everyone in the group can see them: {', '.join(proposal['dropped'])}")
-    lines.append("Nothing is shared until a publisher for this group approves it.")
+    lines.append("It reaches teammates' hubs only after a publisher for this group approves it. Until then the proposal "
+                 "sits in the group folder, where members can open it.")
     return "\n".join(lines)
 
 
@@ -158,13 +159,13 @@ class TeamFolder:
             "proposed_by": owner,
             "approved_by": approved["approved_by"],
             "dropped_links": approved["dropped"],
-        }, indent=2) + "\n")
+        }, indent=2) + "\n", encoding="utf-8")
         return target
 
     def _index(self) -> dict:
         path = self.path / "index.json"
         if path.exists():
-            return json.loads(path.read_text())
+            return json.loads(path.read_text(encoding="utf-8"))
         return {"group": self.group, "publisher": self.publisher, "records": {}, "applied": [], "conflicts": []}
 
     def publish(self, who: str) -> dict:
@@ -183,7 +184,7 @@ class TeamFolder:
         for path in sorted(root.glob("*/*.json")) if root.exists() else []:
             rel = str(path.relative_to(self.path))
             if rel not in known:
-                pending.append((rel, json.loads(path.read_text())))
+                pending.append((rel, json.loads(path.read_text(encoding="utf-8"))))
         pending.sort(key=lambda item: (item[1]["record"]["id"], item[1]["record"]["version"], item[0]))
         report = {"applied": [], "conflicts": []}
         for rel, contribution in pending:
@@ -208,7 +209,7 @@ class TeamFolder:
                 index["conflicts"].append(conflict)
                 report["conflicts"].append(conflict)
         (self.path / "index.json").parent.mkdir(parents=True, exist_ok=True)
-        (self.path / "index.json").write_text(json.dumps(index, indent=2) + "\n")
+        (self.path / "index.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
         return report
 
     # Reading ----------------------------------------------------------------
@@ -220,7 +221,7 @@ class TeamFolder:
         index = self._index()
         records = []
         for entry in index["records"].values():
-            records.append(json.loads((self.path / entry["path"]).read_text())["record"])
+            records.append(json.loads((self.path / entry["path"]).read_text(encoding="utf-8"))["record"])
         return sorted(records, key=lambda r: r["id"])
 
     def conflicts(self, who: str) -> list:

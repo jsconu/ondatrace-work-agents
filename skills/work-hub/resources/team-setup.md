@@ -27,11 +27,9 @@ Say plainly what this does and doesn't protect. Members can't open each other's 
 
 1. **Roster.** Ask who is in the group and what each person should never have shared (topics, customers, anything sensitive). Agree on one publisher and one backup.
 2. **A private place.** In SharePoint choose **+ Create site**, then **Team site**, set **Privacy settings** to **Private - only members can access this site**, and add nobody else yet. If they can't create sites, ask an admin for one; as a last resort a folder in the publisher's OneDrive works but is tied to their account.
-3. **Folders.** Create `personal/` with one folder per person, and one folder for the group. Claude can create them through the connector, or the person can.
-4. **Lock each folder.** For every folder, open **Manage access** and look at who's listed. If anyone shouldn't be there, open **Advanced settings**, choose **Stop Inheriting Permissions**, then remove them. Remove any "Anyone" or "People in your organization" links. Give each person edit access to their own personal folder, and give the group edit access to the group folder.
+3. **Folders.** Create `personal/` with one folder per person, and one folder for the group. The person can create them, or you can through the connector once they say yes.
+4. **Lock each folder.** The person does this step themselves in SharePoint. Don't change who can open a folder for them, even if a connector lets you. For every folder, open **Manage access** and look at who's listed. If anyone shouldn't be there, open **Advanced settings**, choose **Stop Inheriting Permissions**, then remove them. Remove any "Anyone" or "People in your organization" links. Give each person edit access to their own personal folder, and give the group edit access to the group folder.
 5. **Read the access lists back.** List who can open each folder and confirm it matches the table above. Better still, have someone check from a second account that a member can't open another member's personal folder.
 6. **Set up the group.** Run `team-init --team <path> --group <name> --members a,b,c --publisher <them>`, then save `members.json` into the group folder.
 7. **Practice first.** Share one fictional record, approve it and refresh, before anyone adds real work.
-8. **Each member** installs the same skill, says "Set up my work hub", points it at their personal folder, then runs `join` for the group.
-
-If the team also uses Ondatrace Delivery Agents on SharePoint, the same site can hold both. Keep each product in its own folders.
+8. **Each member** says "Set up my work hub" in their own Claude, points it at their personal folder, then runs `join` for the group.

@@ -84,9 +84,17 @@ class TeamThroughTheSkill(unittest.TestCase):
         before = self.hub("proj-1", "refresh").stdout
         self.assertNotIn("Public API", before)
 
+        # A preview shows the same words and writes nothing
+        files = sorted(self.team.rglob("*"))
+        looked = self.hub("eng-1", "share", "work-api", *team, "--summary", "Public API, sprint ends Feb 20",
+                          "--field", "sprint_end_date", "--preview").stdout
+        self.assertIn("sprint_end_date=2027-02-20", looked)
+        self.assertIn("Nothing was written", looked)
+        self.assertEqual(sorted(self.team.rglob("*")), files)
+
         shared = self.hub("eng-1", "share", "work-api", *team, "--summary", "Public API, sprint ends Feb 20",
                           "--field", "sprint_end_date").stdout
-        self.assertIn("Nothing is shared until a publisher", shared)
+        self.assertIn("only after a publisher for this group approves it", shared)
         self.assertIn("sprint_end_date=2027-02-20", shared)
         self.assertNotIn("Public API", self.hub("proj-1", "refresh").stdout, "not before approval")
 

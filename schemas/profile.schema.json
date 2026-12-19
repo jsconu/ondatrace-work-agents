@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/jsconu/ondatrace-work-agents/schemas/profile.schema.json",
+  "$id": "profile.schema.json",
   "title": "Work profile",
   "description": "What one person is responsible for, and how they want their hub. Personal scope: only the person can see it. Never a performance score.",
   "type": "object",

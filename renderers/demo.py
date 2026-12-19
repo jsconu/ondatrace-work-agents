@@ -32,13 +32,13 @@ PROFILE_FOR = {
 
 
 def build_data() -> dict:
-    identities = json.loads((ACME / "identities.json").read_text())
+    identities = json.loads((ACME / "identities.json").read_text(encoding="utf-8"))
     model = build_model(identities)
-    registry = json.loads((ROOT / "modules" / "registry.json").read_text())
-    baseline = json.loads((ACME / "records.json").read_text())["records"]
-    events = json.loads((ACME / "events.json").read_text())["events"]
-    expected = json.loads((ACME / "expected.json").read_text())
-    profiles = {i: json.loads((ROOT / "profiles" / f"{p}.json").read_text()) for i, p in PROFILE_FOR.items()}
+    registry = json.loads((ROOT / "modules" / "registry.json").read_text(encoding="utf-8"))
+    baseline = json.loads((ACME / "records.json").read_text(encoding="utf-8"))["records"]
+    events = json.loads((ACME / "events.json").read_text(encoding="utf-8"))["events"]
+    expected = json.loads((ACME / "expected.json").read_text(encoding="utf-8"))
+    profiles = {i: json.loads((ROOT / "profiles" / f"{p}.json").read_text(encoding="utf-8")) for i, p in PROFILE_FOR.items()}
     people = [
         {"id": row["id"], "name": row["display_name"], "role": row["role"]}
         for row in identities["identities"] if row["demo_viewer"]
@@ -60,10 +60,10 @@ def build_data() -> dict:
 
 
 def main() -> None:
-    template = (ROOT / "renderers" / "demo_template.html").read_text()
+    template = (ROOT / "renderers" / "demo_template.html").read_text(encoding="utf-8")
     data = json.dumps(build_data(), indent=1).replace("</", "<\\/")
     out = ROOT / "demo" / "index.html"
-    out.write_text(template.replace("__DATA__", data))
+    out.write_text(template.replace("__DATA__", data), encoding="utf-8")
     print(f"wrote {out.relative_to(ROOT)}")
 
 
