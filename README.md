@@ -1,6 +1,6 @@
-# Ondatrace Work Agents
+# Ondatrace Org Agents
 
-[![Ondatrace Work Agents filtered downloads](https://raw.githubusercontent.com/jsconu/Ondatrace-Overview/master/ai-skills/work-downloads.svg)](https://ondatrace.com/#org-agents "GitHub release downloads with likely bulk tests excluded")
+[![Ondatrace Org Agents filtered downloads](https://raw.githubusercontent.com/jsconu/Ondatrace-Overview/master/ai-skills/work-downloads.svg)](https://ondatrace.com/#org-agents "GitHub release downloads with likely bulk tests excluded")
 
 An AI workspace that understands your job and connects your work to the rest of the organization.
 
@@ -30,7 +30,7 @@ When the decision comes back, it flows through the same workspaces. Nothing is w
 |---|---|
 | `docs/PLAN.md` | The product and engineering plan |
 | `docs/TEAM_PILOT.md` | How to run the team pilot on shared folders, and what it doesn't promise |
-| `docs/HOSTING_PLAN.md` | On hold: what hosting Work Agents would take, reusing the Delivery Agents service |
+| `docs/HOSTING_PLAN.md` | On hold: what hosting Org Agents would take, reusing the Delivery Agents service |
 | `schemas/` | JSON Schemas for shared records, identities and events |
 | `modules/registry.json` | The fixed list of hub module types and the responsibility signals that choose them |
 | `skills/work-hub/SKILL.md` | Interview, preview, edit and save instructions for the assistant |
@@ -129,6 +129,6 @@ Submit a fictional week of work, the modules you'd expect, one surprising except
 
 ## License
 
-Ondatrace Work Agents is free and open source under the [GNU Affero General Public License v3.0](LICENSE), the same license as [Ondatrace Delivery Agents](https://github.com/jsconu/ondatrace-delivery-agents). You can use, change and share it. If you run a changed version as a service for other people, you have to offer them your source code too.
+Ondatrace Org Agents is free and open source under the [GNU Affero General Public License v3.0](LICENSE), the same license as [Ondatrace Delivery Agents](https://github.com/jsconu/ondatrace-delivery-agents). You can use, change and share it. If you run a changed version as a service for other people, you have to offer them your source code too.
 
 Copyright (C) 2026 Justin Scoville.

@@ -1,4 +1,4 @@
-# Ondatrace Work Agents
+# Ondatrace Org Agents
 
 Proposed GitHub repository · `jsconu/ondatrace-work-agents` · Product and engineering plan
 

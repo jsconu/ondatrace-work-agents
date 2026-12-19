@@ -1,2 +1,2 @@
-# Nothing to install: Work Agents runs on the Python standard library (3.10 or newer).
+# Nothing to install: Org Agents runs on the Python standard library (3.10 or newer).
 # For development, see requirements-dev.txt.
