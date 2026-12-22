@@ -140,7 +140,6 @@
       "prod-1": {
         "modules": [
           "roadmap",
-          "idea_intake",
           "what_changed",
           "my_next_actions",
           "waiting_on_others"
@@ -167,7 +166,6 @@
           "ondatrace_today",
           "dependency_map",
           "decision_log",
-          "status_draft",
           "what_changed",
           "my_next_actions",
           "waiting_on_others"

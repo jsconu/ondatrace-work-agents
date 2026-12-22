@@ -21,23 +21,29 @@ INTERVIEW_QUESTIONS = {
 }
 
 
+def current_layout(layout: dict, registry: dict) -> dict:
+    """Layout preferences without modules that were retired, so older saved profiles keep working."""
+    retired = set(registry.get("retired_modules", []))
+    return {k: [m for m in v if m not in retired] if isinstance(v, list) else v for k, v in layout.items()}
+
+
 def validate_profile(profile: dict, registry: dict) -> None:
     check_schema("profile.schema.json", profile, f"profile {profile.get('id', '?')}")
     known_modules = registry["modules"]
     for resp in profile["responsibilities"]:
         if resp["signal"] not in registry["signals"]:
             raise ContractError(f"responsibility {resp['id']} has unknown signal: {resp['signal']}")
-        for module in resp.get("module_titles", {}):
+        for module in set(resp.get("module_titles", {})) - set(registry.get("retired_modules", [])):
             if module not in registry["signals"][resp["signal"]]["modules"]:
                 raise ContractError(f"responsibility {resp['id']} titles a module it does not add: {module}")
-    layout = profile["layout"]
+    layout = current_layout(profile["layout"], registry)
     for key in ("pinned", "removed", "added", "order"):
         for module in layout.get(key, []):
             if module not in known_modules:
                 raise ContractError(f"layout {key} names unknown module type: {module}")
     for module in layout.get("removed", []):
         if module in registry["required_in_every_hub"]:
-            raise ContractError(f"{module} is in every hub and cannot be removed")
+            raise ContractError(f"{module} is in every workspace and cannot be removed")
 
 
 def interview_gaps(draft: dict) -> list:
@@ -77,7 +83,7 @@ def compose(profile: dict, registry: dict) -> list:
     drop out. A manual order, if set, wins over all of that.
     """
     validate_profile(profile, registry)
-    layout_prefs = profile["layout"]
+    layout_prefs = current_layout(profile["layout"], registry)
     removed = set(layout_prefs.get("removed", []))
     entries = {}
     composed = []
@@ -143,7 +149,7 @@ def apply_edit(profile: dict, action: str, module: str, registry: dict, position
         prefs["removed"] = _without(prefs.get("removed", []), module)
     elif action == "remove":
         if module in registry["required_in_every_hub"]:
-            raise ContractError(f"{module} is in every hub and cannot be removed")
+            raise ContractError(f"{module} is in every workspace and cannot be removed")
         prefs["removed"] = _with(prefs.get("removed", []), module)
         for key in ("pinned", "added", "order"):
             prefs[key] = _without(prefs.get(key, []), module)
@@ -155,7 +161,7 @@ def apply_edit(profile: dict, action: str, module: str, registry: dict, position
             raise ContractError("move needs a position")
         current = module_types(compose(profile, registry))
         if module not in current:
-            raise ContractError(f"{module} is not in the hub, so it cannot be moved")
+            raise ContractError(f"{module} is not in the workspace, so it cannot be moved")
         current.remove(module)
         current.insert(max(0, min(position, len(current))), module)
         prefs["order"] = current

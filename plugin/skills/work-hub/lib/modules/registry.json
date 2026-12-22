@@ -8,9 +8,6 @@
     "review_inbox": {
       "ordering": "Time waiting and consequence of delay"
     },
-    "idea_intake": {
-      "ordering": "User-confirmed value, effort and confidence, unknowns visible"
-    },
     "roadmap": {
       "ordering": "By objective"
     },
@@ -22,9 +19,6 @@
     },
     "decision_log": {
       "ordering": "Latest useful decision date"
-    },
-    "status_draft": {
-      "ordering": "Impact on commitments"
     },
     "kpi_exceptions": {
       "ordering": "Threshold breach"
@@ -66,8 +60,7 @@
     "own_customer_problems": {
       "summary": "Own customer problems and release scope",
       "modules": [
-        "roadmap",
-        "idea_intake"
+        "roadmap"
       ]
     },
     "coordinate_teams": {
@@ -75,8 +68,7 @@
       "modules": [
         "ondatrace_today",
         "dependency_map",
-        "decision_log",
-        "status_draft"
+        "decision_log"
       ]
     },
     "own_business_outcomes": {
@@ -100,6 +92,10 @@
       ]
     }
   },
+  "retired_modules": [
+    "idea_intake",
+    "status_draft"
+  ],
   "fallback_modules": [
     "intake_queue"
   ],

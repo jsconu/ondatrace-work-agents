@@ -116,9 +116,14 @@ It needs nothing installed beyond Python, which Claude's environment already has
 - Through the packaged skill, an engineer's approved summary lands in a teammate's workspace and flags a promise that depends on it. If that promise is private, the workspace suggests sharing it; once it's shared, the engineer's workspace flags their own late work. Private notes, unapproved proposals and non-members stay out.
 - A shared summary carries no structured fields unless the author names them, and the preview lists every one that travels.
 - Saving the same record twice changes nothing, so versions only move when something actually changed.
+- A promise counts as live until it's done or cancelled, however it was saved. A status nobody recognizes is refused with the list of allowed ones, and older records that already have one stay visible with a note.
+- Changing one detail keeps the rest, and the earlier version goes to a private history file. "What changed?" shows the old and new values, including changes made later the same day.
+- A promise's date moves only when the other person agreed to it. Otherwise the promise stays put, the new date is saved as a forecast and the workspace flags the gap.
+- The next step is always the most urgent thing the person can act on: a promise at risk, then a decision only they can make, then overdue work, then what's due soonest.
+- A shared item with a duplicate file from a sync service can't be approved until someone picks the right copy. Other items aren't held up.
 - The skill and `core/` use only the Python standard library. Where jsonschema is installed, a test checks the built-in schema checker gives the same verdict on every fixture and on deliberately broken variants.
 - Rules a person approves are kept in `rules.md` in their own folder, and no command changes them. The assistant applies them; the script doesn't read them.
-- Every command that changes files lists exactly which ones, so the assistant can save just those back to SharePoint or Drive. Sync conflict copies are reported and never read.
+- Every command that changes files lists exactly which ones, so the assistant can save just those back to SharePoint or Drive. Duplicate files left by a sync service are reported and never read.
 - The plugin folder matches the source, installs nothing, deletes nothing and opens no network connections, and the instructions mention only options that exist.
 - Names and notes in any language are saved correctly, including on Windows.
 - The packaged skill, unzipped into an empty folder, takes a fresh user from a pasted work sample to a confirmed profile and a workspace. New work and finished items show up on the next refresh, and layout edits survive.

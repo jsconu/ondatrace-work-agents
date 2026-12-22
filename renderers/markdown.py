@@ -1,4 +1,4 @@
-"""Markdown preview of a profile and its hub, for the person to review.
+"""Markdown preview of a profile and its workspace, for the person to review.
 
 The board in Markdown is a snapshot. Inferred items are marked and show why.
 """
@@ -8,9 +8,9 @@ from __future__ import annotations
 from core.profile import compose, usable_decision_rights
 
 LABELS = {
-    "agile_board": "Agile board", "review_inbox": "Review inbox", "idea_intake": "Idea intake",
+    "agile_board": "Agile board", "review_inbox": "Review inbox",
     "roadmap": "Roadmap", "ondatrace_today": "Today", "dependency_map": "Dependency map",
-    "decision_log": "Decision log", "status_draft": "Status draft", "kpi_exceptions": "KPI exceptions",
+    "decision_log": "Decision log", "kpi_exceptions": "KPI exceptions",
     "decisions_due": "Decisions due", "intake_queue": "Intake queue", "recurring_checklist": "Recurring checklist",
     "what_changed": "What changed?", "my_next_actions": "My next actions", "waiting_on_others": "Waiting on others",
 }
@@ -19,7 +19,7 @@ LABELS = {
 def render_preview(profile: dict, registry: dict) -> str:
     lines = [f"# Work profile: {profile['title']}", "", "## What you're responsible for", ""]
     if not profile["responsibilities"]:
-        lines.append("Nothing yet. Your hub starts with incoming work, commitments and follow-ups.")
+        lines.append("Nothing yet. Your workspace starts with incoming work, commitments and follow-ups.")
     for r in profile["responsibilities"]:
         mark = ""
         if r["source"] == "inferred":
@@ -34,7 +34,7 @@ def render_preview(profile: dict, registry: dict) -> str:
             lines.append(f"- {d['summary']}")
         for d in claimed:
             lines.append(f"- {d['summary']} *(not used until someone authorizes it)*")
-    lines += ["", f"## Your hub ({profile['layout']['mode']})", ""]
+    lines += ["", f"## Your workspace ({profile['layout']['mode']})", ""]
     for i, entry in enumerate(compose(profile, registry), 1):
         label = entry.get("title") or LABELS.get(entry["type"], entry["type"])
         lines.append(f"{i}. {label}")

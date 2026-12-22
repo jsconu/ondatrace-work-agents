@@ -77,24 +77,27 @@ class PackagedSkill(unittest.TestCase):
         self.assertNotIn("rules.md", output)
 
     def test_changing_one_detail_the_documented_way_keeps_the_rest(self):
-        """add replaces the whole record, so SKILL.md says to send all of it back."""
         folder = self.home / "corrected"
-        run = lambda *a, stdin=None: subprocess.run(
+        run = lambda *a, stdin=None, ok=True: subprocess.run(
             [sys.executable, "-I", str(self.cli), "--dir", str(folder), *a],
-            input=stdin, capture_output=True, text=True, cwd=self.home, check=True).stdout
+            input=stdin, capture_output=True, text=True, cwd=self.home, check=ok)
         run("init", "--title", "analyst")
         run("add", "--file", "-", "--today", "2027-01-04", stdin=json.dumps([{
             "id": "vendor", "kind": "followup", "summary": "Vendor date", "due_date": "2027-01-08",
             "data": {"waiting_on": "Fabrikam"}}]))
         run("done", "vendor", "--today", "2027-01-05")
         before = json.loads((folder / "records.json").read_text())[0]
-        run("add", "--file", "-", "--today", "2027-01-05", stdin=json.dumps([dict(before, due_date="2027-01-15")]))
+        said = run("change", "--file", "-", "--today", "2027-01-05", stdin='[{"id": "vendor", "due_date": "2027-01-15"}]').stdout
+        self.assertIn("Due date moved from 2027-01-08 to 2027-01-15.", said)
+        self.assertIn("history.json", said, "the changed files include the history, so it's uploaded too")
         after = json.loads((folder / "records.json").read_text())[0]
         self.assertEqual(after["due_date"], "2027-01-15")
         for key in ("status", "data", "summary", "kind", "owner"):
             self.assertEqual(after[key], before[key])
-        with zipfile.ZipFile(build(Path(self.tmp.name) / "docs.skill")) as zf:
-            self.assertIn("`add` replaces the whole record", zf.read("work-hub/SKILL.md").decode())
+        self.assertEqual(len(run("history", "vendor").stdout.strip().splitlines()), 3)
+        refused = run("add", "--file", "-", stdin='[{"id": "vendor", "kind": "followup", "summary": "Again"}]', ok=False)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("already exists", refused.stderr)
 
     def test_fresh_user_builds_revises_and_refreshes(self):
         # Build
@@ -146,7 +149,7 @@ class PackagedSkill(unittest.TestCase):
         self.assertNotIn("Fabrikam", what_changed)
         escalations = second.split("## Escalations")[1].split("## ")[0]
         self.assertNotIn("Contoso", escalations)
-        self.assertEqual(second.splitlines()[0], "# Your hub (customer success manager)")
+        self.assertEqual(second.splitlines()[0], "# Your workspace (customer success manager)")
         self.assertTrue((self.home / "hub" / "hub.md").exists())
 
         # It reports exactly which files changed, so they can be saved back to SharePoint or Drive
@@ -156,10 +159,10 @@ class PackagedSkill(unittest.TestCase):
         quiet = self.hub("preview").stdout
         self.assertNotIn("CHANGED_FILES_JSON", quiet, "reading changes nothing")
 
-        # The brief is short and points to the full hub
+        # The brief is short and points to the full workspace
         brief = self.hub("refresh", "--today", "2027-01-07", "--brief").stdout
         self.assertIn("**Next step:**", brief)
-        self.assertIn("The full hub is in hub.md.", brief)
+        self.assertIn("Your full workspace is in hub.md.", brief)
         self.assertNotIn("## Nothing new", brief)
 
         # A sync conflict copy is reported, never read

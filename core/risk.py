@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from .graph import dependency_chain, latest_forecast
 
+UNITS = {int: "full_delivery_day", str: "full_delivery_date"}
+
 
 def deadline(commitment: dict):
     """Day number or ISO date the promise must hold by, or None."""
@@ -54,12 +56,18 @@ def blockers(store: dict, commitment: dict) -> list:
     """Every work item, at any depth and through other commitments, that lands too late.
 
     Pass a store already cut down to what the commitment's readers can see.
-    Each blocker: {"work", "forecast", "delivery", "confirmed"}.
+    Each blocker: {"work", "forecast", "delivery", "confirmed"}. A promise whose
+    owner forecasts a later date themselves is its own blocker, so "work" is
+    then the promise.
     """
     due = deadline(commitment)
     if due is None:
         return []
     found = []
+    own = latest_forecast(store, commitment["id"])
+    expected = own.get("data", {}).get(UNITS[type(due)]) if own is not None else None
+    if expected is not None and expected > due:
+        found.append({"work": commitment, "forecast": own, "delivery": expected, "confirmed": False})
     for work_id in dependency_chain(store, commitment["id"]):
         work = store[work_id]
         forecast = latest_forecast(store, work_id)

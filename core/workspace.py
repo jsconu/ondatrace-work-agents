@@ -17,41 +17,29 @@ from __future__ import annotations
 
 import copy
 import json
-import re
+from datetime import date
 from pathlib import Path
 
-from .access import build_model
+from . import status
+from .access import build_model, visible_records
+from .changes import compare, snapshot
 from .contracts import ContractError, validate_record, write_record
 from .entity_resolution import suggest_matches
 from .organization import Organization
 from .pipeline import apply
 from .sharing import TeamFolder, approve, preview, propose
+from .sync_copies import conflict_copies, copies_of, is_original
 from .views import build_view
-
-
-# Sync conflict copies ----------------------------------------------------------
-
-# OneDrive adds "-COMPUTERNAME", Google Drive " (1)", Dropbox " (name's conflicted copy date)".
-CONFLICT_COPY = re.compile(r"(-[A-Z][A-Z0-9]{2,}(-[A-Z0-9]+)*| \(\d+\)| \([^)]*conflict[^)]*\))$", re.IGNORECASE)
-
-
-def conflict_copies(folder):
-    """Files a sync service created when two devices edited at once. Never read, only reported."""
-    folder = Path(folder)
-    if not folder.exists():
-        return []
-    found = []
-    for path in sorted(folder.rglob("*.json")):
-        stem = path.stem.split("@")[0]
-        if CONFLICT_COPY.search(stem) and not re.fullmatch(r"[a-z0-9-]+", stem):
-            found.append(path)
-    return found
 
 
 # Personal storage --------------------------------------------------------------
 
 class PersonalFolder:
-    """profile.json, records.json and state.json in one private folder."""
+    """profile.json, records.json, history.json and state.json in one private folder.
+
+    history.json holds every earlier version of the person's records. It's never
+    shared, and everything still works if the person deletes it.
+    """
 
     def __init__(self, path):
         self.path = Path(path)
@@ -78,6 +66,12 @@ class PersonalFolder:
     def save_records(self, records):
         self._write("records.json", sorted(records.values(), key=lambda r: r["id"]))
 
+    def history(self):
+        return self._read("history.json", {})
+
+    def save_history(self, history):
+        self._write("history.json", history)
+
     def state(self):
         return self._read("state.json", {"last_refresh": None})
 
@@ -93,6 +87,7 @@ class MemoryPersonal:
         self._profile = copy.deepcopy(profile)
         self._records = {r["id"]: copy.deepcopy(r) for r in records}
         self._state = state or {"last_refresh": None}
+        self._history = {}
         self.hub = None
 
     def profile(self):
@@ -106,6 +101,12 @@ class MemoryPersonal:
 
     def save_records(self, records):
         self._records = copy.deepcopy(records)
+
+    def history(self):
+        return copy.deepcopy(self._history)
+
+    def save_history(self, history):
+        self._history = copy.deepcopy(history)
 
     def state(self):
         return dict(self._state)
@@ -124,6 +125,7 @@ class TeamFolderSource:
 
     def __init__(self, root, group):
         self.root, self.group = Path(root), group
+        self.folder = self.root / group
         doc_path = self.root / group / "members.json"
         if not doc_path.exists():
             raise ContractError(f"{self.root / group} has no members.json. The publisher runs team-init first.")
@@ -134,8 +136,10 @@ class TeamFolderSource:
 
     @classmethod
     def from_proposal_path(cls, path):
-        path = Path(path)
-        return cls(path.parents[3], path.parents[2].name)  # <root>/<group>/proposals/<person>/<record>.json
+        path = Path(path).resolve()  # <root>/<group>/proposals/<person>/<record>.json
+        if len(path.parents) < 4 or path.parents[1].name != "proposals":
+            raise ContractError(f"{path.name} isn't in a team's proposals folder. Use a path that pending lists.")
+        return cls(path.parents[3], path.parents[2].name)
 
     def _folder(self, model):
         return TeamFolder(self.root, self.group, model, self.publisher)
@@ -157,7 +161,12 @@ class TeamFolderSource:
             raise ContractError(f"only {self.publisher} reviews proposals for {self.group}")
         base = self.root / self.group / "proposals"
         found = sorted(base.glob("*/*.json")) if base.exists() else []
-        return [p for p in found if not json.loads(p.read_text(encoding="utf-8")).get("approved_by")]
+        return [p for p in found if is_original(p) and not json.loads(p.read_text(encoding="utf-8")).get("approved_by")]
+
+    def copies(self, handle):
+        """Duplicate files that make this proposal unsafe to approve."""
+        path = Path(handle)
+        return copies_of(path) if is_original(path) else [path]
 
     def load(self, handle):
         path = Path(handle)
@@ -197,6 +206,9 @@ class MemoryTeam:
             raise ContractError(f"only {self.publisher} reviews proposals for {self.group}")
         return [i for i, p in enumerate(self.proposals) if not p.get("approved_by")]
 
+    def copies(self, handle):
+        return []
+
     def load(self, handle):
         return copy.deepcopy(self.proposals[handle])
 
@@ -233,30 +245,145 @@ class Workspace:
         })
 
     def add(self, items, today):
-        """Add or change personal records. Saving the same thing twice changes nothing."""
+        """Save new personal records. An existing one is refused, so nothing is overwritten by accident.
+
+        Saving exactly the same thing again changes nothing.
+        """
         profile = self.personal.profile()
         me = profile["identity"]
         model = self.model()
         store = self.personal.records()
         for item in items:
             if item.get("owner", me) != me:
-                raise ContractError(f"{item.get('id')}: in a personal hub every record is yours. "
+                raise ContractError(f"{item.get('id')}: in a personal workspace every record is yours. "
                                     f"Put the other person in data.waiting_on.")
             record = dict(item)
             record.setdefault("owner", me)
             record.setdefault("basis", "observed")
-            record.setdefault("status", "open")
+            record["status"] = self._status(record.get("id"), record.get("kind"), record.get("status"))
             record["audience"] = f"personal:{me}"
             validate_record(dict(record, version=1), model)
-            store, _ = write_record(store, record, model, stamp={"updated_date": today})
+            exists = record["id"] in store
+            updated, written = write_record(store, record, model, stamp={"updated_date": today})
+            if exists and written is not None:
+                raise ContractError(f"{record['id']} already exists, so nothing was saved. Use change to edit it, "
+                                    f"or give the new item another id.")
+            store = updated
         self.personal.save_records(store)
         return len(items)
+
+    @staticmethod
+    def _status(record_id, kind, value):
+        if value is None:
+            return status.default(kind)
+        wrong = status.problem(kind, value)
+        if wrong:
+            raise ContractError(f"{record_id}: {wrong}")
+        return status.clean(value) if kind in status.ALLOWED else value
+
+    def change(self, edits, today, agreed=None):
+        """Edit only the details named in each edit. Returns a line per record saying what changed.
+
+        Each edit has an id plus the fields to change. Fields inside data are
+        merged one by one, and null removes a field. Earlier versions go to history.
+
+        Moving the date of a promise needs agreed: True when the person it was
+        made to accepted the new date. With False the promise keeps its date and
+        the new one is saved as a forecast, so the workspace still warns about it.
+        """
+        model = self.model()
+        store = before = self.personal.records()
+        lines = []
+        for edit in edits:
+            record_id = edit.get("id")
+            if record_id not in store:
+                raise ContractError(f"no record named {record_id}. Use add for something new.")
+            old = store[record_id]
+            fixed = sorted({"version", "supersedes", "owner", "audience", "kind"} & {k for k in edit if edit[k] != old.get(k)})
+            if fixed:
+                raise ContractError(f"{record_id}: {', '.join(fixed)} can't be changed")
+            new = copy.deepcopy(old)
+            for key, value in edit.items():
+                if key == "data" and isinstance(value, dict):
+                    merged = {**new.get("data", {}), **value}
+                    new["data"] = {k: v for k, v in merged.items() if v is not None}
+                elif value is None:
+                    new.pop(key, None)
+                else:
+                    new[key] = value
+            if new.get("status") != old["status"]:
+                new["status"] = self._status(record_id, old["kind"], new.get("status"))
+            forecast_id = f"{record_id}-forecast"
+            note = ""
+            asked, promised = new.get("due_date"), old.get("due_date")
+            if status.is_promise(old) and promised and asked != promised and status.is_live(new):
+                if agreed is None:
+                    raise ContractError(f"{record_id} is a promise. Ask whether the person it was made to agreed to the new "
+                                        f"date, then run this again with --agreed yes or --agreed no. Nothing was saved.")
+                if not agreed:
+                    if asked is None:
+                        raise ContractError(f"{record_id}: a promise keeps its date until the other person agrees to drop it")
+                    new["due_date"] = promised
+                    self._real_date(record_id, asked)
+                    forecast = {"id": forecast_id, "kind": "forecast", "basis": "forecast", "status": "unconfirmed",
+                                "summary": f"{old['summary'][:240]}: now expected {asked}", "about": [record_id],
+                                "owner": old["owner"], "audience": old["audience"], "data": {"full_delivery_date": asked}}
+                    store, _ = write_record(store, forecast, model, stamp={"updated_date": today})
+                    note = f"The promise stays at {promised}. {asked} is saved as your forecast."
+            validate_record(new, model)
+            store, written = write_record(store, new, model, stamp={"updated_date": today})
+            if agreed and forecast_id in store and status.is_live(store[forecast_id]):
+                store, _ = write_record(store, dict(store[forecast_id], status="superseded"), model,
+                                        stamp={"updated_date": today})
+            what = compare(snapshot([old]), snapshot([store[record_id]])).get(record_id)
+            lines.append(f"{record_id}: " + " ".join(p for p in (what, note) if p) if what or note else f"{record_id}: Nothing changed.")
+        self._remember(before, store, today)
+        self.personal.save_records(store)
+        return lines
+
+    @staticmethod
+    def _real_date(record_id, value):
+        try:
+            date.fromisoformat(value)
+        except (TypeError, ValueError):
+            raise ContractError(f"{record_id}: {value!r} isn't a date like 2027-01-31") from None
+
+    def _remember(self, before, after, today):
+        """Keep the version each change replaced."""
+        history = self.personal.history()
+        for record_id, old in before.items():
+            if after[record_id]["version"] != old["version"]:
+                history.setdefault(record_id, []).append({"replaced_on": today, "record": old})
+        if history:
+            self.personal.save_history(history)
+
+    def history(self, record_id):
+        """Every version of one record, oldest first: [(date it was replaced or None, record)]."""
+        store = self.personal.records()
+        if record_id not in store:
+            raise ContractError(f"no record named {record_id}")
+        return [(e["replaced_on"], e["record"]) for e in self.personal.history().get(record_id, [])] + [(None, store[record_id])]
 
     def done(self, record_id, today):
         store = self.personal.records()
         if record_id not in store:
             raise ContractError(f"no record named {record_id}")
-        self.add([dict(store[record_id], status="done")], today)
+        kind = store[record_id]["kind"]
+        finished = status.finished(kind)
+        if finished is None:
+            raise ContractError(f"{record_id} is a {kind}, which has no finished state")
+        if store[record_id]["status"] == finished:
+            return
+        self.change([{"id": record_id, "status": finished}], today)
+
+    def identify(self, identity):
+        """Change the name this workspace goes by. Only before joining a team, whose files use the name."""
+        if self.teams:
+            raise ContractError("this workspace has joined a team, so its name can't change")
+        profile = self.personal.profile()
+        records = {rid: dict(r, owner=identity, audience=f"personal:{identity}") for rid, r in self.personal.records().items()}
+        self.personal.save_profile(dict(profile, identity=identity))
+        self.personal.save_records(records)
 
     def combined(self):
         """Personal records plus approved records from every joined team. Returns (store, model, notes)."""
@@ -298,29 +425,50 @@ class Workspace:
     # The hub ---------------------------------------------------------------
 
     def refresh(self, today, render):
-        """Rebuild the hub. render(view, title) turns the view into text. Returns (text, view, alerts for me)."""
+        """Rebuild the workspace. render(view, title) turns the view into text. Returns (text, view, alerts for me).
+
+        Changes are compared with how things stood at the end of an earlier day,
+        so asking twice in one day doesn't lose any. The first refresh is the
+        starting point.
+        """
         profile = self.personal.profile()
         if not profile["confirmed"]:
-            raise ContractError("confirm the profile before building the hub")
+            raise ContractError("confirm the profile before building the workspace")
         me = profile["identity"]
         state = self.personal.state()
-        since = state.get("last_refresh")
         store, model, notes = self.combined()
         store, _, alerts = apply(store, [], 0, model, today=today, org=self.organization(model))
-        view = build_view(me, profile, store, model, self.registry, since=since)
+        alerts = [a for a in alerts if a["to"] == me]
+        now = snapshot(visible_records(me, store, model))
+        latest, baseline, since = state.get("latest"), state.get("baseline"), state.get("baseline_date")
+        if latest is None:
+            changes = {a["record"]: "New." for a in alerts if a["role"] == "inform"}
+            baseline, since = now, today
+            shown_since = None
+        else:
+            if state["last_refresh"] != today:
+                baseline, since = latest, state["last_refresh"]
+            changes = compare(baseline, now)
+            shown_since = since
+        view = build_view(me, profile, store, model, self.registry, changes=changes, alerts=alerts, today=today)
+        notes += self._unknown_statuses()
         notes += self._unshared_promises(store, me)
         notes += self._possible_duplicates(view, store, me)
         for folder in self._folders():
             for path in conflict_copies(folder):
                 notes.append(f"{path.name} in {path.parent} looks like a sync conflict copy. Compare it with the "
-                             f"original, keep the right one and delete the other. The hub ignores it until then.")
+                             f"original, keep the right one under the original name and delete the other. The copy is ignored until "
+                             f"then, and a shared item with a copy can't be approved.")
+        view.update(notes=notes, refreshed=today, since=shown_since)
         text = render(view, profile["title"])
-        if notes:
-            text += "\n## Needs your attention\n\n" + "\n".join(f"- {n}" for n in notes) + "\n"
-        text += f"\nRefreshed {today}." + (f" Changes shown since {since}." if since else "") + "\n"
         self.personal.save_hub(text)
-        self.personal.save_state(dict(state, last_refresh=today))
-        return text, view, [a for a in alerts if a["to"] == me]
+        self.personal.save_state(dict(state, last_refresh=today, baseline=baseline, baseline_date=since, latest=now))
+        return text, view, alerts
+
+    def _unknown_statuses(self):
+        return [f"{r['id']} has the status \"{r['status']}\", which means nothing here, so it counts as open. "
+                f"Change it to one of: {', '.join(status.ALLOWED[r['kind']])}."
+                for r in sorted(self.personal.records().values(), key=lambda r: r["id"]) if status.needs_fixing(r)]
 
     def _folders(self):
         folders = [self.personal.path] if hasattr(self.personal, "path") else []
@@ -335,6 +483,8 @@ class Workspace:
             a, b = store[match["a"]], store[match["b"]]
             if me not in (a["owner"], b["owner"]):
                 continue
+            if any(x.get("source", {}).get("id") == f"record:{y['id']}" and x["owner"] == y["owner"] for x, y in ((a, b), (b, a))):
+                continue  # my own record and the copy of it I shared
             notes.append(f"{a['id']} and {b['id']} may be the same thing (both mention {', '.join(match['shared'])}). "
                          f"Link them if so, or mark them as different.")
             if len(notes) == limit:
@@ -351,7 +501,7 @@ class Workspace:
             if others:
                 promise = conflict["about"][0]
                 notes.append(f"{promise} depends on work by {', '.join(others)}, who can't see your promise. "
-                             f"Share it with your team so they're told: share {promise} --summary \"...\"")
+                             f"Share it with your team so they're told.")
         return notes
 
     # Sharing ---------------------------------------------------------------
@@ -366,7 +516,7 @@ class Workspace:
         me = profile["identity"]
         store = self.personal.records()
         if record_id not in store:
-            raise ContractError(f"no record named {record_id} in your hub")
+            raise ContractError(f"no record named {record_id} in your workspace")
         model = self.model([team])
         team_store = {r["id"]: r for r in team.read(me, model)}
         proposal = propose(store[record_id], me, team.group, summary, {**team_store, **store}, model,
@@ -382,6 +532,11 @@ class Workspace:
         proposal = team.load(handle)
         if proposal.get("approved_by"):
             return f"Already approved by {proposal['approved_by']}."
+        copies = team.copies(handle)
+        if copies:
+            raise ContractError(f"{proposal['record']['summary']!r} can't be approved yet, because a sync service left a "
+                                f"duplicate file: {', '.join(p.name for p in copies)}. Compare the two, keep the right one "
+                                f"under the original name, delete the other, then approve.")
         approved = approve(proposal, me, {team.group: [team.publisher]})
         report = team.accept(handle, approved, self.model([team]))
         flagged = f" {len(report['conflicts'])} edit(s) need reconciling." if report["conflicts"] else ""

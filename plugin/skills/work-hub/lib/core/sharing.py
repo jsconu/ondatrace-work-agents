@@ -24,6 +24,7 @@ from pathlib import Path
 
 from .access import audience_members, can_read, covers
 from .contracts import ContractError, next_version, validate_record
+from .sync_copies import is_original
 
 REF_FIELDS = ("evidence", "depends_on", "about", "supports")
 
@@ -102,7 +103,7 @@ def preview(proposal: dict, model: dict) -> str:
         lines.append("  Structured fields shared with it: " + ", ".join(f"{k}={v}" for k, v in sorted(data.items())))
     if proposal["dropped"]:
         lines.append(f"  Left out because not everyone in the group can see them: {', '.join(proposal['dropped'])}")
-    lines.append("It reaches teammates' hubs only after a publisher for this group approves it. Until then the proposal "
+    lines.append("It reaches teammates' workspaces only after a publisher for this group approves it. Until then the proposal "
                  "sits in the group folder, where members can open it.")
     return "\n".join(lines)
 
@@ -165,7 +166,8 @@ class TeamFolder:
     def _index(self) -> dict:
         path = self.path / "index.json"
         if path.exists():
-            return json.loads(path.read_text(encoding="utf-8"))
+            # Indexes written on Windows before 0.1.2 used backslashes.
+            return json.loads(path.read_text(encoding="utf-8").replace("\\\\", "/"))
         return {"group": self.group, "publisher": self.publisher, "records": {}, "applied": [], "conflicts": []}
 
     def publish(self, who: str) -> dict:
@@ -182,8 +184,8 @@ class TeamFolder:
         pending = []
         root = self.path / "contributions"
         for path in sorted(root.glob("*/*.json")) if root.exists() else []:
-            rel = str(path.relative_to(self.path))
-            if rel not in known:
+            rel = path.relative_to(self.path).as_posix()  # the same on Windows and Mac
+            if rel not in known and is_original(path):
                 pending.append((rel, json.loads(path.read_text(encoding="utf-8"))))
         pending.sort(key=lambda item: (item[1]["record"]["id"], item[1]["record"]["version"], item[0]))
         report = {"applied": [], "conflicts": []}

@@ -12,9 +12,9 @@ what some of them can't see.
 from __future__ import annotations
 
 from .access import covers
+from .status import is_decided
 
 LINKS = ("depends_on", "supports", "about", "evidence")
-APPROVED_DECISION = {"approved", "awaiting_customer_confirmation", "closed"}
 
 
 def shared_subset(store: dict, audience: str, model: dict) -> dict:
@@ -80,7 +80,7 @@ def approved_proposals(store: dict) -> dict:
     for record in store.values():
         if record["kind"] == "proposal" and record["status"] == "approved_internally":
             out.setdefault(record["id"], None)
-        if record["kind"] == "decision" and record["status"] in APPROVED_DECISION \
+        if is_decided(record) \
                 and record.get("data", {}).get("approved_option"):
             for ref in record.get("evidence", []):
                 target = store.get(ref)

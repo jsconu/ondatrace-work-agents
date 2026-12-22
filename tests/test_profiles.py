@@ -173,7 +173,7 @@ class Edits(unittest.TestCase):
         self.assertIn("decision_log", module_types(compose(edited, REGISTRY)))
 
     def test_required_modules_cannot_be_removed(self):
-        with self.assertRaisesRegex(ContractError, "every hub"):
+        with self.assertRaisesRegex(ContractError, "every workspace"):
             apply_edit(self.profile, "remove", "what_changed", REGISTRY)
 
     def test_edits_never_touch_responsibilities(self):

@@ -6,9 +6,8 @@ Field conventions, all optional and all inside a record's data unless noted:
   based_on                                   {"id", "version"} on anything built on another record
   value                                      contract or deal value on commitments
   capabilities, needs                        lists of tags on work items and risks
-Record statuses used: work items "done", "cancelled", "descoped", "blocked",
-"waiting"; objectives "retired"; decisions "approved",
-"awaiting_customer_confirmation", "closed".
+What each status means is in core.status. Only the rules that need one exact
+status, such as "blocked" or "retired", name it here.
 """
 
 from __future__ import annotations
@@ -17,15 +16,17 @@ from itertools import combinations
 
 from ..entity_resolution import similarity
 from ..graph import depends_closure, reachable
+from ..status import is_decided, is_live, is_promise
 from . import Finding, pattern
-
-OPEN = {"open", "active", "in_sprint", "planned", "blocked", "waiting", "requested", "proposed", "backlog"}
-DECIDED = {"approved", "awaiting_customer_confirmation", "closed"}
 
 
 def _of(store, kind, statuses=None):
     return sorted((r for r in store.values() if r["kind"] == kind and (statuses is None or r["status"] in statuses)),
                   key=lambda r: r["id"])
+
+
+def _live(store, kind):
+    return [r for r in _of(store, kind) if is_live(r)]
 
 
 @pattern("resource-contention")
@@ -35,7 +36,7 @@ def resource_contention(ctx):
     Uses data.resource, data.allocation (percent, default 100), data.start_day and data.end_day.
     """
     by_resource = {}
-    for work in _of(ctx.store, "work_item", OPEN):
+    for work in _live(ctx.store, "work_item"):
         d = work.get("data", {})
         if d.get("resource") and "start_day" in d and "end_day" in d:
             by_resource.setdefault(d["resource"], []).append(work)
@@ -66,7 +67,7 @@ def decision_contradiction(ctx):
     A decision listed in another decision's data.replaces no longer counts.
     All decisions that disagree on one key become one finding.
     """
-    decided = [d for d in _of(ctx.store, "decision", DECIDED) if d.get("data", {}).get("sets")]
+    decided = [d for d in _of(ctx.store, "decision") if is_decided(d) and d.get("data", {}).get("sets")]
     replaced = {r for d in decided for r in d.get("data", {}).get("replaces", [])}
     live = [d for d in decided if d["id"] not in replaced]
     by_key = {}
@@ -89,9 +90,9 @@ def decision_contradiction(ctx):
 
 @pattern("scope-discrepancy")
 def scope_discrepancy(ctx):
-    """An active promise depends on work that was cancelled or descoped."""
+    """A live promise depends on work that was cancelled or descoped."""
     out = []
-    for commitment in _of(ctx.store, "commitment", {"active"}):
+    for commitment in sorted((r for r in ctx.store.values() if is_promise(r) and is_live(r)), key=lambda r: r["id"]):
         for work_id in sorted(depends_closure(ctx.store, commitment["id"])):
             work = ctx.store.get(work_id)
             if work and work["kind"] == "work_item" and work["status"] in ("cancelled", "descoped"):
@@ -109,7 +110,7 @@ def strategic_misalignment(ctx):
     retired = {o["id"]: o for o in _of(ctx.store, "objective", {"retired", "cancelled"})}
     out = []
     for record in sorted(ctx.store.values(), key=lambda r: r["id"]):
-        if record["kind"] in ("work_item", "commitment", "initiative") and record["status"] in OPEN:
+        if record["kind"] in ("work_item", "commitment", "initiative") and is_live(record):
             for objective_id in sorted(reachable(ctx.store, record["id"], ("supports",)) & set(retired)):
                 if True:
                     out.append(Finding(
@@ -127,7 +128,7 @@ def ownership_gap(ctx):
         return []
     out = []
     for record in sorted(ctx.store.values(), key=lambda r: r["id"]):
-        if record["kind"] in ("work_item", "commitment", "followup", "decision") and record["status"] in OPEN \
+        if record["kind"] in ("work_item", "commitment", "followup", "decision") and is_live(record) \
                 and not ctx.org.is_active_person(record["owner"]):
             status = ctx.org.status.get(record["owner"], "inactive")
             why = "its owner has left" if status == "left" else f"its owner's status changed ({status.replace('_', ' ')})"
@@ -169,7 +170,7 @@ def stale_assumption(ctx):
     out = []
     for record in sorted(ctx.store.values(), key=lambda r: r["id"]):
         basis = record.get("data", {}).get("based_on")
-        if not basis or record["status"] not in OPEN | {"draft"}:
+        if not basis or not is_live(record):
             continue
         source = ctx.store.get(basis["id"])
         if source is not None and source["version"] > basis["version"]:
@@ -185,7 +186,7 @@ def stale_assumption(ctx):
 def duplicate_work(ctx, threshold=0.6):
     """Two people are doing what looks like the same work, and nothing links them."""
     out = []
-    items = _of(ctx.store, "work_item", OPEN)
+    items = _live(ctx.store, "work_item")
     for a, b in combinations(items, 2):
         if a["owner"] == b["owner"] or a["id"] in b.get("depends_on", []) or b["id"] in a.get("depends_on", []):
             continue
@@ -213,14 +214,14 @@ def financial_exposure(ctx):
     at_risk = {}
     for conflict in _of(ctx.store, "conflict", {"open"}):
         commitment = ctx.store.get((conflict.get("about") or [None])[0])
-        if commitment is None or commitment["kind"] != "commitment":
+        if commitment is None or not is_promise(commitment):
             continue
         for work_id in conflict.get("data", {}).get("blocking", []):
             at_risk.setdefault(work_id, []).append(commitment)
     out = []
     for work_id, commitments in sorted(at_risk.items()):
         valued = [c for c in commitments if c.get("data", {}).get("value") is not None]
-        if not valued or work_id not in ctx.store:
+        if not valued or work_id not in ctx.store or ctx.store[work_id]["kind"] != "work_item":
             continue
         total = sum(c["data"]["value"] for c in valued)
         work = ctx.store[work_id]
@@ -242,7 +243,7 @@ def opportunity(ctx):
     out = []
     builders = [w for w in _of(ctx.store, "work_item") if w.get("data", {}).get("capabilities")]
     seekers = [r for r in sorted(ctx.store.values(), key=lambda r: r["id"])
-               if r["status"] in OPEN and r.get("data", {}).get("needs")]
+               if is_live(r) and r.get("data", {}).get("needs")]
     for built in builders:
         for seeker in seekers:
             if built["owner"] == seeker["owner"] or built["id"] in seeker.get("depends_on", []):

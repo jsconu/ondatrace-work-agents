@@ -15,13 +15,13 @@ ticket numbers.
 from __future__ import annotations
 
 from .access import visible_records
-from .graph import APPROVED_DECISION, approved_proposals, depends_closure, latest_forecast, reachable
+from .graph import approved_proposals, depends_closure, latest_forecast, reachable
 from .risk import deadline, describe, finish_phrase
 from .profile import active_responsibilities, compose
+from .status import is_decided, is_live, is_promise
 
-# (module, record kind) -> action id. The first flagged item in hub order that
-# has a rule here becomes the person's next action. _next_step moves on from
-# these when the step has already been taken.
+# (module, record kind) -> action id for a flagged item. _next_step moves on
+# from these when the step has already been taken.
 ACTION_RULES = {
     ("agile_board", "work_item"): "confirm_earliest_feasible_date_or_request_help",
     ("roadmap", "work_item"): "compare_smaller_first_release_with_delay",
@@ -46,18 +46,30 @@ ACTION_LABELS = {
     "track_customer_follow_up": "Track the customer follow-up",
 }
 
-DONE = {"done", "closed", "resolved", "cancelled", "superseded"}
-# A proposal in one of these states needs nothing more from anyone.
-SETTLED_PROPOSAL = DONE | {"approved", "approved_internally", "rejected", "declined", "withdrawn"}
+# How next steps compete, most urgent first.
+AT_RISK, DECIDE, OVERDUE, FOLLOW_THROUGH, DATED, UNDATED = range(6)
+FLAG_RANK = {
+    ("agile_board", "work_item"): AT_RISK,
+    ("roadmap", "work_item"): AT_RISK,
+    ("dependency_map", "conflict"): AT_RISK,
+    ("decisions_due", "decision"): DECIDE,
+}
+# Findings that say a promise is in danger. Schedule conflicts carry no pattern.
+RISK_PATTERNS = {None, "dependency-notice", "scope-discrepancy", "financial-exposure"}
+
+# The section that lists each type of work. Work without its section in the
+# layout is listed under my_next_actions, so nothing the person owns is hidden.
+HOME = {"review": "review_inbox", "request": "intake_queue", "incident": "intake_queue"}
 
 
 class _Index:
     """Lookups over the visible records, plus the viewer's scope."""
 
-    def __init__(self, records, identity, profile, registry):
+    def __init__(self, records, identity, profile, registry, layout=()):
         self.by_id = {r["id"]: r for r in records}
         self.records = records
         self.identity = identity
+        self.layout = set(layout)
         self.scope = set()
         self.module_scopes = {}
         self.spans = {name: spec.get("spans_responsibilities", False) for name, spec in registry["modules"].items()}
@@ -128,9 +140,14 @@ class _Index:
         return [r for r in self.of_kind("conflict") if r["status"] == "open"]
 
     def at_risk_commitments(self):
-        ids = {ref for c in self.open_conflicts() for ref in c.get("about", [])}
-        return [r for r in self.of_kind("commitment") if r["id"] in ids and r["status"] == "active"]
-
+        """{promise id: the work that makes it late}, for live promises with an open conflict."""
+        found = {}
+        for conflict in self.open_conflicts():
+            for ref in conflict.get("about", []):
+                record = self.by_id.get(ref)
+                if record is not None and is_promise(record) and is_live(record):
+                    found.setdefault(ref, set()).update(conflict.get("data", {}).get("blocking", []))
+        return found
 
 
 def _visible_refs(record, index):
@@ -148,7 +165,7 @@ def _flag_agile_board(identity, index):
         due = conflict.get("data", {}).get("deadline")
         for detail in conflict.get("data", {}).get("blocking_detail", []):
             work = index.by_id.get(detail["work"])
-            if work is None or work["owner"] != identity or due is None:
+            if work is None or work["kind"] != "work_item" or work["owner"] != identity or due is None:
                 continue
             lead = finish_phrase(detail["delivery"], detail["confirmed"]) + "."
             out.append((work, f"{lead} A commitment due {describe(due)} depends on it."))
@@ -169,11 +186,13 @@ def _flag_agile_board(identity, index):
 
 def _flag_roadmap(identity, index):
     module, out = "roadmap", []
-    for commitment in index.at_risk_commitments():
+    for commitment_id, late in sorted(index.at_risk_commitments().items()):
+        commitment = index.by_id[commitment_id]
         if not index.in_scope(commitment, module):
             continue
         for ref in commitment.get("depends_on", []):
-            if ref in index.by_id:
+            # Only what makes the promise late, directly or further down. Finished work isn't at risk.
+            if ref in index.by_id and ({ref} | depends_closure(index.by_id, ref)) & late:
                 out.append((index.by_id[ref], "Launch feature is at risk."))
         out.append((commitment, f"Linked customer need, due {describe(deadline(commitment))}."))
     for proposal in index.of_kind("proposal"):
@@ -187,7 +206,7 @@ def _flag_ondatrace_today(identity, index):
     # Only the objectives an at-risk commitment directly supports. Walking further up
     # would tie unrelated plans together through a shared parent objective.
     risky = set()
-    for commitment in index.at_risk_commitments():
+    for commitment in (index.by_id[c] for c in index.at_risk_commitments()):
         if index.in_scope(commitment, module):
             risky |= {commitment["id"]} | set(commitment.get("supports", []))
     for metric in index.of_kind("metric"):
@@ -202,7 +221,7 @@ def _flag_dependency_map(identity, index):
     for conflict in index.open_conflicts():
         # Forecasts are evidence. Route the question by the promise at risk.
         about = [index.by_id[r] for r in conflict.get("about", [])
-                 if r in index.by_id and index.by_id[r]["kind"] == "commitment"]
+                 if r in index.by_id and is_promise(index.by_id[r])]
         if conflict.get("data", {}).get("question") and any(index.in_scope(r, module) for r in about):
             out.append((conflict, "Open conflict with an owner and a question."))
     return out
@@ -215,7 +234,9 @@ def _flag_decisions_due(identity, index):
             continue
         data = decision.get("data", {})
         if decision["status"] == "requested" and data.get("escalated"):
-            out.append((decision, f"Escalated. Decision needed by day {data['deadline_day']}."))
+            due = data.get("deadline_day", decision.get("due_date", decision.get("due_day")))
+            out.append((decision, "Escalated. " + (f"Decision needed by {describe(due)}." if due is not None
+                                                   else "Decision needed.")))
         elif decision["status"] == "awaiting_customer_confirmation":
             out.append((decision, "Awaiting customer confirmation."))
     return out
@@ -232,7 +253,7 @@ def _flag_what_changed(identity, index):
     for decision in index.of_kind("decision"):
         if decision["id"] in covered or decision["owner"] == identity:
             continue
-        if decision["status"] in APPROVED_DECISION and decision.get("data", {}).get("approved_option") \
+        if is_decided(decision) and decision.get("data", {}).get("approved_option") \
                 and index.depends_on_mine(decision["id"]):
             out.append((decision, "An approved decision changes the plan for your work."))
     return out
@@ -241,7 +262,7 @@ def _flag_what_changed(identity, index):
 def _flag_waiting_on_others(identity, index):
     module, out = "waiting_on_others", []
     for followup in index.of_kind("followup"):
-        if followup["status"] != "open" or followup["owner"] == identity:
+        if not is_live(followup) or followup["owner"] == identity:
             continue
         for ref in followup.get("depends_on", []):
             decision = index.by_id.get(ref)
@@ -252,7 +273,8 @@ def _flag_waiting_on_others(identity, index):
 
 # One flag rule per module. A module without a rule never flags anything; it
 # only lists items. Adding a module means adding one function here and one
-# entry in modules/registry.json, not another branch in a growing chain.
+# entry in modules/registry.json. A new module also needs a rule in
+# _plain_items saying what it lists. A test fails if it has neither.
 FLAG_RULES = {
     "agile_board": _flag_agile_board,
     "roadmap": _flag_roadmap,
@@ -274,40 +296,29 @@ def _due_key(record):
     return (record.get("due_date") or "9999-99-99", record.get("due_day", 10**6), record["id"])
 
 
-def _changed_since(record, since):
-    if since is None:
-        return False
-    if isinstance(since, str):
-        return (record.get("updated_date") or "") > since
-    return record.get("updated_day", -1) > since
-
-
-def _plain_items(module, identity, index, since=None):
+def _plain_items(module, identity, index, changes, told):
     """Ordinary contents of a module, shown below anything flagged."""
-    item_type = lambda r: r.get("data", {}).get("type")
-    open_ = lambda r: r["status"] not in DONE
-    if module == "agile_board":
-        return sorted((r for r in index.of_kind("work_item")
-                       if r["owner"] == identity and item_type(r) not in ("review", "request", "incident") and open_(r)), key=_due_key)
-    if module == "review_inbox":
-        return sorted((r for r in index.of_kind("work_item")
-                       if r["owner"] == identity and item_type(r) == "review" and open_(r)), key=_due_key)
-    if module == "intake_queue":
-        return sorted((r for r in index.of_kind("work_item")
-                       if r["owner"] == identity and item_type(r) in ("request", "incident") and open_(r)), key=_due_key)
+    home = lambda r: HOME.get(r.get("data", {}).get("type"), "agile_board")
+    waiting = lambda r: r.get("data", {}).get("waiting_on")
+    mine = [r for r in index.records if r["owner"] == identity and is_live(r)]
+    if module in ("agile_board", "review_inbox", "intake_queue"):
+        return sorted((r for r in mine if r["kind"] == "work_item" and home(r) == module), key=_due_key)
     if module == "my_next_actions":
-        own = sorted((r for r in index.records if r["kind"] in ("followup", "commitment")
-                      and r["owner"] == identity and open_(r) and not r.get("data", {}).get("waiting_on")), key=_due_key)
+        own = sorted((r for r in mine if not waiting(r) and (
+            r["kind"] in ("followup", "commitment")
+            or (r["kind"] == "work_item" and home(r) not in index.layout)
+            or (r["kind"] == "decision" and r["status"] == "requested" and "decisions_due" not in index.layout))),
+            key=_due_key)
         # Findings from the detector library that this person owns, worst kinds first.
         rank = {"conflict": 0, "risk": 1, "observation": 2}
         found = sorted((r for r in index.records if r.get("data", {}).get("pattern") and r["owner"] == identity
                         and r["status"] == "open"), key=lambda r: (rank.get(r["kind"], 3), r["id"]))
         return own + found
     if module == "waiting_on_others":
-        return sorted((r for r in index.records if r.get("data", {}).get("waiting_on")
-                       and open_(r) and index.in_scope(r, module, flag=False)), key=_due_key)
+        return sorted((r for r in index.records if waiting(r)
+                       and is_live(r) and index.in_scope(r, module, flag=False)), key=_due_key)
     if module == "what_changed":
-        return [r for r in index.records if _changed_since(r, since) and index.in_scope(r, module, flag=False)]
+        return [r for r in index.records if (r["id"] in changes and index.in_scope(r, module, flag=False)) or r["id"] in told]
     if module == "kpi_exceptions":
         return [r for r in index.of_kind("metric") if r["status"] in ("red", "amber") and index.in_scope(r, module, flag=False)]
     if module == "roadmap":
@@ -326,7 +337,7 @@ def _plain_items(module, identity, index, since=None):
 def _open_proposal(identity, index, work_id):
     """An undecided proposal that depends on this work. The viewer's own comes first."""
     found = [r for r in index.of_kind("proposal")
-             if r["status"] not in SETTLED_PROPOSAL and r["id"] not in index.approved
+             if is_live(r) and r["id"] not in index.approved
              and work_id in depends_closure(index.by_id, r["id"])]
     return min(found, key=lambda r: (r["owner"] != identity, r["id"]), default=None)
 
@@ -368,14 +379,80 @@ def _next_step(module, record, identity, index):
     return rule, target
 
 
-def build_view(identity: str, profile: dict, store, model: dict, registry: dict, since=None) -> dict:
-    """The hub view model for one identity at one moment."""
+def _due(record):
+    return record.get("due_date") or record.get("data", {}).get("sprint_end_date")
+
+
+def _own_steps(identity, index, today):
+    """The person's own open work as candidate next steps: overdue, then due soonest, then undated."""
+    order = {"decision": 0, "commitment": 1, "followup": 1, "work_item": 2}
+    out = []
+    for record in index.records:
+        if record["owner"] != identity or record["kind"] not in order or not is_live(record) \
+                or record.get("data", {}).get("waiting_on") or record["status"] in ("on_hold", "waiting") \
+                or index.shadows_my_record(record):
+            continue
+        due = _due(record)
+        if record["kind"] == "decision":
+            rank, action, label = DECIDE, "make_decision", f"Decide: {record['summary']}"
+        else:
+            action, label = "work_on_item", record["summary"]
+            if due and today and due <= today:
+                rank = OVERDUE
+                label += " (due today)" if due == today else f" (overdue since {due})"
+            else:
+                rank = DATED if due or record.get("due_day") is not None else UNDATED
+        key = (due or "9999-99-99", record.get("due_day", 10**6), record["status"] in ("backlog", "planned"),
+               order[record["kind"]], record["id"])
+        out.append((rank, 2, key, {"id": action, "label": label, "target": record["id"]}))
+    return out
+
+
+def _needs_you(identity, index, alerts):
+    """What this person must act on, most urgent first: [(rank, entry)]."""
+    out = []
+    for record_id in sorted({a["record"] for a in alerts if a["to"] == identity and a["role"] == "act"}):
+        record = index.by_id.get(record_id)
+        if record is None:
+            continue
+        data = record.get("data", {})
+        pattern = data.get("pattern")
+        rank = FOLLOW_THROUGH
+        summary = record["summary"]
+        if record["kind"] in ("conflict", "risk") and pattern in RISK_PATTERNS:
+            rank = AT_RISK
+            promise = index.by_id.get((record.get("about") or [None])[0])
+            if pattern is None and promise is not None:
+                summary = f"{promise['summary']}: {summary}"
+        elif pattern == "decision-contradiction":
+            rank = DECIDE
+        out.append((rank, {"record": record_id, "summary": summary, "question": data.get("question")}))
+    return sorted(out, key=lambda e: (e[0], index.by_id[e[1]["record"]].get("data", {}).get("deadline") is None,
+                                      str(index.by_id[e[1]["record"]].get("data", {}).get("deadline")), e[1]["record"]))
+
+
+def build_view(identity: str, profile: dict, store, model: dict, registry: dict,
+               changes=None, alerts=(), today=None) -> dict:
+    """The workspace view model for one identity at one moment.
+
+    changes: {record id: what changed} since the person last looked.
+    alerts: what detection sent. "act" goes to needs_you, "inform" to what_changed.
+    today: an ISO date, so overdue work can be told apart. Leave it out for day numbers.
+    """
+    changes = changes or {}
     visible = visible_records(identity, store, model)
     layout = compose(profile, registry)
-    index = _Index(visible, identity, profile, registry)
+    index = _Index(visible, identity, profile, registry, [e["type"] for e in layout])
+    needs_you = _needs_you(identity, index, alerts)
+    acting = {entry["record"] for _, entry in needs_you}
+    told = {a["record"] for a in alerts if a["to"] == identity and a["role"] == "inform"
+            and a["record"] in changes} - acting
     modules = []
     highlights = []
-    action = None
+    # Candidate next steps: (rank, flagged items before alerts before own work, order, action).
+    steps = [(rank, 1, (n,), {"id": "act_on_alert", "label": f"Look into this: {entry['summary']}", "target": entry["record"]})
+             for n, (rank, entry) in enumerate(needs_you)]
+    steps += _own_steps(identity, index, today)
     for entry in layout:
         found = _highlights(entry["type"], identity, index)
         items = []
@@ -387,16 +464,22 @@ def build_view(identity: str, profile: dict, store, model: dict, registry: dict,
             }
             items.append(item)
             highlights.append(item)
-            step = _next_step(entry["type"], record, identity, index) if action is None else None
+            step = _next_step(entry["type"], record, identity, index)
             if step:
-                action = {"id": step[0], "label": ACTION_LABELS[step[0]], "target": step[1]}
+                rank = FLAG_RANK.get((entry["type"], record["kind"]), FOLLOW_THROUGH)
+                steps.append((rank, 0, (len(highlights),),
+                              {"id": step[0], "label": ACTION_LABELS[step[0]], "target": step[1]}))
         flagged = {record["id"] for record, _ in found}
-        for record in _plain_items(entry["type"], identity, index, since):
+        for record in _plain_items(entry["type"], identity, index, changes, told):
             if record["id"] in flagged or index.shadows_my_record(record):
                 continue
+            if record["id"] in acting and (entry["type"] == "what_changed" or record.get("data", {}).get("pattern")):
+                continue  # already at the top
             flagged.add(record["id"])
             reason = None
-            if record.get("data", {}).get("waiting_on"):
+            if entry["type"] == "what_changed":
+                reason = changes.get(record["id"])
+            elif record.get("data", {}).get("waiting_on"):
                 reason = f"Waiting on {record['data']['waiting_on']}."
             elif record.get("due_date"):
                 reason = f"Due {record['due_date']}."
@@ -411,20 +494,19 @@ def build_view(identity: str, profile: dict, store, model: dict, registry: dict,
                               "reason": routine["cadence"].replace("_", " ").capitalize() + ".",
                               "summary": routine["summary"], "basis": None, "evidence": [], "flagged": False})
         modules.append({"type": entry["type"], "title": entry.get("title"), "items": items, "empty": not items})
-    if action is None:
-        # Nothing flagged needs this person, so the next step is their most urgent own item.
-        for kind in ("my_next_actions", "intake_queue", "review_inbox"):
-            module = next((m for m in modules if m["type"] == kind and m["items"]), None)
-            if module:
-                first = module["items"][0]
-                action = {"id": "work_on_item", "label": first["summary"], "target": first["record"]}
-                break
+    action = min(steps, key=lambda s: s[:3])[3] if steps else None
+    if action:
+        subject = index.by_id[action["target"]]
+        if subject["kind"] == "conflict":  # name the promise, not the finding about it
+            subject = index.by_id.get((subject.get("about") or [None])[0], subject)
+        action["about"] = subject["summary"]
     decisions_due = [h["record"] for h in highlights
                      if h["module"] == "decisions_due" and index.by_id[h["record"]]["status"] == "requested"]
     return {
         "identity": identity,
         "modules": modules,
         "highlights": [{k: h[k] for k in ("module", "record", "reason")} for h in highlights],
+        "needs_you": [entry for _, entry in needs_you],
         "decisions_due": decisions_due,
         "action": action,
         "records_visible": len(visible),

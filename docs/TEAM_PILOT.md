@@ -4,7 +4,7 @@ This is the second phase in the plan: a small team sharing approved summaries th
 
 ## Folder layout
 
-Give each person a private folder that only they can open. Their profile, records and hub live there, exactly as the single-user skill sets them up.
+Give each person a private folder that only they can open. Their profile, records and workspace live there, exactly as the single-user skill sets them up.
 
 Give the team one shared folder per group:
 
@@ -22,7 +22,7 @@ Set the storage permissions on `<group>/` so that the people who can read it are
 2. The group's publisher reads the preview and approves it, or doesn't. Nothing is written before that.
 3. The approved summary lands in the author's own subfolder as a new versioned file. Nobody edits another person's files.
 4. The publisher refreshes the index. That's the only file that says what the group's current records are.
-5. Members refresh their hubs whenever they like. Refresh is manual in the pilot.
+5. Members refresh their workspaces whenever they like. Refresh is manual in the pilot.
 
 If two people edit the same shared record from the same version, the first one applied wins and the second is flagged with a question for the publisher. Neither is silently lost.
 
@@ -40,7 +40,7 @@ Those limits are why the organization rollout moves to an authenticated service 
 
 - One launch team spanning engineering, product, project delivery and sponsorship.
 - One designated publisher per group, usually the project manager.
-- Everyone builds a personal hub first with the single-user skill.
-- Run one normal reporting cycle without hubs, then two with them.
+- Everyone builds a personal workspace first with the single-user skill.
+- Run one normal reporting cycle without workspaces, then two with them.
 - Before each status meeting, have each person write down their next action on their own, then compare.
 - Stop the pilot on any unauthorized disclosure or any write to a system outside these folders.

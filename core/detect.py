@@ -32,6 +32,7 @@ from .contracts import write_record
 from .detectors import ALL, resolve_missing, run as run_detectors
 from .graph import depends_closure, shared_subset
 from .risk import blockers, deadline, describe, finish_phrase
+from .status import is_live, is_promise
 
 
 def _of_kind(store, kind):
@@ -79,8 +80,12 @@ def _conflict_draft(shared, commitment):
         summary = f"Commitment due {describe(due)} may not hold. Its dependency {where} with no confirmed date"
         question = (f"Has engineering confirmed an earliest feasible date, and does the customer "
                     f"need full scope by {describe(due)}?")
-    if len(found) > 1:
-        summary += f". {len(found)} pieces of work are late"
+    late = [b for b in found if b["work"] is not commitment]
+    if worst["work"] is commitment:
+        summary = f"Commitment due {describe(due)} may not hold. The current forecast is {describe(worst['delivery'])}"
+        question = f"Do they need it by {describe(due)}, or can you agree on {describe(worst['delivery'])}?"
+    if len(late) > 1:
+        summary += f". {len(late)} pieces of work are late"
     draft = {
         "id": f"conflict-{commitment['id']}",
         "kind": "conflict",
@@ -159,9 +164,7 @@ def _upstream_notices(w, commitment, draft, notices):
 
 def _conflicts(w):
     notices = set()
-    for commitment in _of_kind(w.store, "commitment"):
-        if commitment["status"] != "active":
-            continue
+    for commitment in sorted((r for r in w.store.values() if is_promise(r) and is_live(r)), key=lambda r: r["id"]):
         shared = shared_subset(w.store, commitment["audience"], w.model)
         draft, act, inform = _conflict_draft(shared, commitment)
         existing = w.store.get(f"conflict-{commitment['id']}")

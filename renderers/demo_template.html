@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ondatrace Org Agents demo</title>
-<meta name="claude:search" content="An interactive demo of Ondatrace Org Agents. Switch between five fictional people and step through four days of one project story to see how each person's work hub changes. Each hub shows a next step, flagged items and linked evidence, and one person outside the project sees nothing. Clean white page with a green next-step band, like a product dashboard.">
+<meta name="claude:search" content="An interactive demo of Ondatrace Org Agents. Switch between five fictional people and step through four days of one project story to see how each person's workspace changes. Each workspace shows a next step, flagged items and linked evidence, and one person outside the project sees nothing. Clean white page with a green next-step band, like a product dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -28,8 +28,8 @@ header p{color:var(--soft);max-width:66ch;margin:12px 0 0}
 .note{font-size:13px;color:var(--soft);margin-top:8px}
 </style>
 <header class="wrap">
-  <h1>One sprint move, five different hubs</h1>
-  <p>Pick a person and step through the days. Everyone works from the same shared records, but each person sees them in a hub built for their job, with one next step. The last person isn't on the project and sees nothing at all.</p>
+  <h1>One sprint move, five different workspaces</h1>
+  <p>Pick a person and step through the days. Everyone works from the same shared records, but each person sees them in a workspace built for their job, with one next step. The last person isn't on the project and sees nothing at all.</p>
   <div class="note">Fictional company, people and tickets.</div>
 </header>
 
@@ -61,8 +61,8 @@ header p{color:var(--soft);max-width:66ch;margin:12px 0 0}
 .next h2{font-size:clamp(24px,3.4vw,34px);flex:1 1 30ch}
 .next span{font-size:14px;opacity:.9}
 .next.quiet{background:var(--mist);color:var(--ink)}
-.hub{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;padding-block:24px 40px}
-@media(max-width:820px){.hub{grid-template-columns:minmax(0,1fr)}}
+.workspace{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;padding-block:24px 40px}
+@media(max-width:820px){.workspace{grid-template-columns:minmax(0,1fr)}}
 .mods{display:grid;gap:14px}
 .mod{border:1px solid var(--line);border-radius:12px;padding:16px}
 .mod h3{font-size:20px;margin-bottom:10px}
@@ -81,7 +81,7 @@ aside{display:grid;gap:14px;align-content:start}
 .nothing{padding:28px;border:1px dashed var(--line);border-radius:12px;color:var(--soft)}
 </style>
 <section class="next" id="next" aria-live="polite"><div class="wrap"><h2 id="nexttext"></h2><span id="nextwho"></span></div></section>
-<main class="wrap hub">
+<main class="wrap workspace">
   <div class="mods" id="mods"></div>
   <aside>
     <div class="card"><h3>Shared records this person can see</h3><div class="big" id="count"></div></div>
@@ -108,7 +108,7 @@ aside{display:grid;gap:14px;align-content:start}
     $('story').textContent = D.phases[phase].story;
   }
 
-  function hub() {
+  function workspace() {
     const v = D.phases[phase].views[person];
     const who = D.people.find(p => p.id === person);
     const next = $('next');
@@ -120,14 +120,14 @@ aside{display:grid;gap:14px;align-content:start}
     const label = m => m.title || D.labels[m.type] || m.type;
     let html = full.map(m => `<div class="mod"><h3>${esc(label(m))}</h3>${m.items.map(it =>
       `<div class="item${it.flagged ? ' flag' : ''}">${it.reason ? `<div class="why">${esc(it.reason)}</div>` : ''}<div>${esc(it.summary)} ${it.basis ? `<span class="basis">${esc(it.basis)}</span>` : ''}</div>${it.evidence.length ? `<ul class="links">${it.evidence.map(r => `<li>${esc(v.records[r].summary)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`).join('');
-    if (!full.length && !v.records_visible) html = `<div class="nothing">No shared records here. ${esc(who.name)} isn't part of this project, so the hub shows no project, no counts and no search results from it.</div>`;
+    if (!full.length && !v.records_visible) html = `<div class="nothing">No shared records here. ${esc(who.name)} isn't part of this project, so the workspace shows no project, no counts and no search results from it.</div>`;
     html += `<div class="empties">${empty.map(m => `<span class="empty">${esc(label(m))}: ${esc(EMPTY[m.type] || 'nothing here')}</span>`).join('')}</div>`;
     $('mods').innerHTML = html;
     $('promisecard').hidden = !v.promises.length;
     $('promise').innerHTML = v.promises.map(p => `<p style="margin:0">${esc(p.summary)}</p>`).join('');
   }
 
-  function render() { controls(); hub(); try { localStorage.setItem('owa-demo', JSON.stringify({person, phase})); } catch (e) {} }
+  function render() { controls(); workspace(); try { localStorage.setItem('owa-demo', JSON.stringify({person, phase})); } catch (e) {} }
 
   $('people').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { person = b.dataset.p; render(); } });
   $('days').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { phase = +b.dataset.i; render(); } });
