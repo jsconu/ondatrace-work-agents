@@ -9,7 +9,8 @@ This is an early release. It works from what you paste or point Claude to. It do
 1. **Set up your workspace.** "Set up my workspace. I'm a customer success manager. I own renewals for 12 accounts, handle escalations, and send my manager a renewal forecast every Friday."
 2. **Get a morning brief.** "Give me my morning brief." You see your next step, what needs your action, what changed and anything worth checking.
 3. **Keep it current.** "Add a promise to my workspace: send Fabrikam the call recap by January 8. And mark the Contoso billing issue done." If a promise moves, Claude asks whether the other person agreed to the new date. If they didn't, your workspace keeps the original date and warns you.
-4. **Share with your team.** "Share my API work item with the launch group, including its finish date." You see the exact words and who can read them before anything is saved.
+4. **Draft a status update.** "Draft my weekly status for the launch group." You get what's at risk, which decisions are needed, what's finished and what's coming up, taken from your workspace. You check it and send it yourself.
+5. **Share with your team.** "Share my API work item with the launch group, including its finish date." You see the exact words and who can read them before anything is saved.
 
 ## What it runs, reads and writes
 
@@ -20,6 +21,7 @@ The plugin is one skill: written instructions plus a Python script that Claude r
 - **Remembers your corrections, only when you say yes.** Claude can save a short working rule, such as "don't raise a review until it has waited two days", in `rules.md` in your workspace folder and follow it next time. Ask "What have you learned?" to see, change or retire your rules. They stay out of team folders, and the plugin never changes its own instructions.
 - **Uploads, if you keep your workspace in SharePoint, OneDrive or Google Drive.** Claude uses the connector you've already set up to download your workspace files and save the changed ones back, replacing the older copies. It asks before the first upload.
 - **Shares with your team, only when you say yes.** Your proposed summary is saved in the team's group folder. Everyone who can open that folder can read it right away. It appears in teammates' workspaces after the group's publisher approves it.
+- **Drafts status updates** and shows them to you. Drafts aren't saved. A draft for a team uses only what everyone in that team's group can already read. A draft for anyone else uses your whole workspace, so read it before you send it.
 - **Creates folders and a member list** if you're the publisher and ask it to set up a team folder.
 
 It works only when you ask. It doesn't schedule anything, send messages or email, edit tickets, delete files, make payments or change who can open a folder. You set folder permissions yourself.

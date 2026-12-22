@@ -1,6 +1,6 @@
 ---
 name: work-hub
-description: Build and refresh a personal workspace from what someone is actually responsible for, saved as files in a folder they choose, and share approved summaries through a team folder. Use when a person wants a workspace or morning brief set up around their job, wants to revise one, or wants to connect their workspace to their team's. Also use it when they mention their Ondatrace workspace or their work hub.
+description: Build and refresh a personal workspace from what someone is actually responsible for, saved as files in a folder they choose, draft a status update from it, and share approved summaries through a team folder. Use when a person wants a workspace or morning brief set up around their job, wants to revise one, or wants to connect their workspace to their team's. Also use it when they mention their Ondatrace workspace or their work hub.
 ---
 
 # Workspace
@@ -19,6 +19,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/hub.py" --dir work-hub change --file edits.
 python3 "${CLAUDE_SKILL_DIR}/scripts/hub.py" --dir work-hub done RECORD_ID
 python3 "${CLAUDE_SKILL_DIR}/scripts/hub.py" --dir work-hub history RECORD_ID
 python3 "${CLAUDE_SKILL_DIR}/scripts/hub.py" --dir work-hub refresh
+python3 "${CLAUDE_SKILL_DIR}/scripts/hub.py" --dir work-hub status-draft
 ```
 
 Use the folder the person picks, and write nowhere else except a team folder they've joined. When they give you nothing, use `work-hub` next to where they keep their work. Their job title is a starting point, never the answer. Two people with the same title can need very different workspaces.
@@ -122,6 +123,8 @@ To share one of their records, write a short summary with them and run `share` w
 
 Only after they say yes, run the same command without `--preview`. That saves the proposal in the group folder, where members can open it straight away, so tell them so before they answer. The publisher reviews with `pending` and approves with `approve`, also only on the publisher's yes. After approval it shows up in teammates' workspaces. If a sync service left a duplicate of that file, `approve` refuses it until someone keeps the right copy and deletes the other. Show the person both versions and let them choose. Other items can still be approved.
 
+An approval that stops halfway, for example because a chat ended or an upload didn't finish, stays in `pending` or comes back to it. With the publisher's yes, run `approve` on it again. It picks up where it stopped and never publishes the same summary twice. If the workspace says an approved item's file is missing, or that `index.json` can't be read, the fix is the same.
+
 If the publisher puts an `organization.json` in the group folder (reporting lines, who approves what up to which amount, and who contributes to which objective, in the format described in `lib/core/organization.py`), `refresh` uses it to tell contributors, escalate large problems to a verified approver, and reassign work whose owner left. `refresh` also suggests records that may be the same thing under different names; only the person decides whether to link them. If they say two records are the same thing, run `change` on their own record with `"data": {"same_as": ["OTHER_ID"]}`. If they say they're different, use `not_same_as` and it won't come up again.
 
 After that, `refresh` merges approved team records into their workspace and flags any promise of theirs that depends on shared work landing too late. Never share on someone's behalf without their yes, and never share anything they listed as private. Don't send messages, edit tickets, delete files or change who can open a folder; the person does those themselves.
@@ -136,6 +139,19 @@ If they ask for help or want to give feedback, point them to `FEEDBACK.md`.
 
 Ask about changes once after the first week. After that, ask only when their responsibilities materially change. Preserve every manual edit when you regenerate the workspace.
 
-## 8. Learn from corrections
+## 8. Draft a status update
+
+When they ask for a status update or weekly report, first ask who will read it.
+
+- **Their team:** run `status-draft --team SHARED_PATH --group NAME`. It uses only what everyone in the group can already read.
+- **Anyone else:** run `status-draft`. It uses their whole workspace, so check every line against the topics they listed as private and take out any match. Tell them what you took out.
+
+It covers finished work from the last 7 days. Use `--since YYYY-MM-DD` for another period. The command prints the draft and saves nothing.
+
+Show the draft and let them change it. You can shorten it or match their usual format, but keep what each line claims. "Expected" and "Planned to finish" aren't promises, and "not confirmed" stays in. Don't add a green, amber or red rating or say something is on track unless they tell you to. Point out anything under "Check before sending". They send it themselves.
+
+"Status draft" is also a section of the workspace for people who coordinate teams. Anyone else can add it with `edit missing_work status_draft`.
+
+## 9. Learn from corrections
 
 At the start of a session, read `rules.md` in the person's workspace folder if it exists, and follow it. When they correct a judgment, point out something you missed or state a lasting preference, follow `resources/learning.md`: fix the answer, then offer to save a one-sentence rule for next time. Save a rule only when they say yes, keep it in their own folder, and never edit this skill. "What have you learned?" lists their rules.

@@ -41,6 +41,7 @@ When the decision comes back, it flows through the same workspaces. Nothing is w
 | `renderers/` | The profile preview, the Markdown workspace snapshot and the demo page generator |
 | `demo/index.html` | The interactive demo, built from the fixtures by `python -m renderers.demo` |
 | `core/` | Access rules, contracts and writes, profiles, the workspace pipeline, change detection, delivery risk, the organization model, name matching, team sharing, and a reference service boundary |
+| `core/sections.py` | What each section of the workspace flags, lists and asks for next |
 | `core/detectors/` | The library of cross-functional detectors, one function per pattern |
 | `examples/acme/` | Synthetic identities, baseline records, events and hand-written expected results |
 | `tests/` | Contract tests and the Acme scenario tests |
@@ -68,7 +69,7 @@ These steps are for Claude. [Using ChatGPT, Gemini or Grok?](docs/OTHER_ASSISTAN
 1. Download `ondatrace-work-hub.zip` from the [latest release](https://github.com/jsconu/ondatrace-work-agents/releases/latest), or build it with `python scripts/package_skill.py`.
 2. In Claude, open Plugins, choose **Add > Upload plugin** and upload the ZIP as it is. If your sidebar shows **Customize**, use **Customize > Skills > + > Create skill > Upload a skill**. Your organization must allow custom skills.
 3. Choose where to save your workspace. On claude.ai, connect Microsoft 365 or Google Drive so the workspace is remembered between chats; saving needs the connector's write tools. In Claude Code or the desktop app, a connected folder works.
-4. Start a chat and say *"Set up my Ondatrace workspace."* Paste a description of your week. Claude asks only about gaps, shows a preview you can change, and builds your workspace. Ask for *"my morning brief"* any time after.
+4. Start a chat and say *"Set up my Ondatrace workspace."* Paste a description of your week. Claude asks only about gaps, shows a preview you can change, and builds your workspace. Ask for *"my morning brief"* any time after, or *"draft my weekly status"*.
 5. **For a team:** the publisher says *"Set up a team folder for our Ondatrace workspaces"* and Claude walks through creating a private SharePoint site, locking each folder and checking access. Everyone else installs the same skill and joins.
 
 It needs nothing installed beyond Python, which Claude's environment already has. `examples/solo/` shows a fictional customer success manager going through it.
@@ -120,6 +121,9 @@ It needs nothing installed beyond Python, which Claude's environment already has
 - Changing one detail keeps the rest, and the earlier version goes to a private history file. "What changed?" shows the old and new values, including changes made later the same day.
 - A promise's date moves only when the other person agreed to it. Otherwise the promise stays put, the new date is saved as a forecast and the workspace flags the gap.
 - The next step is always the most urgent thing the person can act on: a promise at risk, then a decision only they can make, then overdue work, then what's due soonest.
+- An approval that stops at any point can be finished by approving again, and is never published twice. A missing or damaged index is rebuilt from the approved summaries, and saving a file either finishes or leaves the old one as it was.
+- A status draft puts each item under one heading, keeps promises, plans, forecasts and confirmed dates in their own words, and never calls anything on track. A draft for a team is worked out only from what the whole team can read, so a private promise can't show through, even as a count.
+- Every section of the workspace has one definition, in `core/sections.py`, and one entry in `modules/registry.json`.
 - A shared item with a duplicate file from a sync service can't be approved until someone picks the right copy. Other items aren't held up.
 - The skill and `core/` use only the Python standard library. Where jsonschema is installed, a test checks the built-in schema checker gives the same verdict on every fixture and on deliberately broken variants.
 - Rules a person approves are kept in `rules.md` in their own folder, and no command changes them. The assistant applies them; the script doesn't read them.

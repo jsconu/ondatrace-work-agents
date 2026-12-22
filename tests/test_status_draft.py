@@ -58,11 +58,15 @@ class ForMyself(Folders):
         text = self.draft()
         self.assertIn("Nothing recorded here puts an open promise at risk.", text)
         self.assertNotRegex(text.lower(), r"on track|green")
-        self.assertIn("No open promises are recorded.", self.hub_for_empty())
-
-    def hub_for_empty(self):
         self.start("empty")
-        return self.hub("empty", "status-draft")
+        self.assertIn("No open promises are recorded. Nothing was finished in this period", self.hub("empty", "status-draft"))
+
+    def test_the_summary_reads_naturally(self):
+        promise = {"kind": "commitment", "summary": "Send it", "due_date": "2027-05-01"}
+        self.hub("me", "add", items=[dict(promise, id="a")])
+        self.assertIn("The one open promise is at risk or late.", self.draft())
+        self.hub("me", "add", items=[dict(promise, id="b", due_date="2027-05-15")])
+        self.assertIn("1 of 2 open promises is at risk or late.", self.draft())
 
     def test_a_forecast_is_not_written_as_a_promise(self):
         self.hub("me", "add", items=[

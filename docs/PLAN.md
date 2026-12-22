@@ -48,7 +48,7 @@ Each module declares its required records, selection rules, sort order, actions,
 | Build or fix work in iterations | Agile board with configurable columns, sprint and blockers | Blocked and near due first within each column |
 | Review or approve others’ work | Review inbox | Time waiting and consequence of delay |
 | Own customer problems and release scope | Idea intake (not built yet), linked feedback, prioritization and roadmap by objective | User-confirmed value, effort and confidence, with unknowns visible |
-| Coordinate dependent teams | Ondatrace Today, risks, issues, dependencies, decisions and status draft (planned next) | Impact on commitments, urgency and evidence quality |
+| Coordinate dependent teams | Ondatrace Today, risks, issues, dependencies, decisions and status draft | Impact on commitments, urgency and evidence quality |
 | Own business outcomes or allocate resources | KPI exceptions, trends and decisions due | Threshold breach and latest useful decision date |
 | Run recurring operations | Intake queue, handoffs and recurring checklist | Service deadline and waiting time |
 

@@ -24,6 +24,8 @@ Set the storage permissions on `<group>/` so that the people who can read it are
 4. The publisher refreshes the index. That's the only file that says what the group's current records are.
 5. Members refresh their workspaces whenever they like. Refresh is manual in the pilot.
 
+If approving or publishing stops halfway, the publisher approves the same item again. It finishes the rest and never publishes the summary twice.
+
 If two people edit the same shared record from the same version, the first one applied wins and the second is flagged with a question for the publisher. Neither is silently lost.
 
 A record marked `no_redistribute` in its source can't be proposed at all.
