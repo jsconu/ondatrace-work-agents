@@ -76,6 +76,26 @@ class PackagedSkill(unittest.TestCase):
         self.assertEqual((folder / "rules.md").read_text(), rules)
         self.assertNotIn("rules.md", output)
 
+    def test_changing_one_detail_the_documented_way_keeps_the_rest(self):
+        """add replaces the whole record, so SKILL.md says to send all of it back."""
+        folder = self.home / "corrected"
+        run = lambda *a, stdin=None: subprocess.run(
+            [sys.executable, "-I", str(self.cli), "--dir", str(folder), *a],
+            input=stdin, capture_output=True, text=True, cwd=self.home, check=True).stdout
+        run("init", "--title", "analyst")
+        run("add", "--file", "-", "--today", "2027-01-04", stdin=json.dumps([{
+            "id": "vendor", "kind": "followup", "summary": "Vendor date", "due_date": "2027-01-08",
+            "data": {"waiting_on": "Fabrikam"}}]))
+        run("done", "vendor", "--today", "2027-01-05")
+        before = json.loads((folder / "records.json").read_text())[0]
+        run("add", "--file", "-", "--today", "2027-01-05", stdin=json.dumps([dict(before, due_date="2027-01-15")]))
+        after = json.loads((folder / "records.json").read_text())[0]
+        self.assertEqual(after["due_date"], "2027-01-15")
+        for key in ("status", "data", "summary", "kind", "owner"):
+            self.assertEqual(after[key], before[key])
+        with zipfile.ZipFile(build(Path(self.tmp.name) / "docs.skill")) as zf:
+            self.assertIn("`add` replaces the whole record", zf.read("work-hub/SKILL.md").decode())
+
     def test_fresh_user_builds_revises_and_refreshes(self):
         # Build
         self.hub("init", "--title", "customer success manager")
