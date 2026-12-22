@@ -147,7 +147,7 @@ class Statuses(Folders):
         path.write_text(path.read_text(encoding="utf-8").replace('"open"', '"wip"'), encoding="utf-8")
         text = self.hub("me", "refresh", "--today", "2027-05-01")
         self.assertIn("Fix the export", self.next_step(text))
-        self.assertIn('a has the status "wip"', self.section(text, "Worth checking"))
+        self.assertIn('"Fix the export" has the status "wip"', self.section(text, "Worth checking"))
 
 
 class WhatChanged(Folders):
@@ -285,6 +285,25 @@ class Teams(Folders):
         self.hub("riley", "add", items=[{"id": "docs", "kind": "work_item", "summary": "Docs"}])
         self.hub("dana", "approve", str(self.share("riley", "docs")))
         self.assertEqual(json.loads(index.read_text(encoding="utf-8"))["conflicts"], [])
+
+    def test_a_change_to_work_my_promise_depends_on_is_reported(self):
+        self.hub("riley", "add", items=[{"id": "api", "kind": "work_item", "summary": "API", "data": {"sprint_end_date": "2027-05-02"}},
+                                        {"id": "other", "kind": "work_item", "summary": "Unrelated"}])
+        send = lambda: self.hub("riley", "share", "api", *self.team, "--summary", "API", "--field", "sprint_end_date")
+        send()
+        self.hub("dana", "approve", str(next((self.base / "shared").rglob("proposals/riley/*api.json"))))
+        self.hub("dana", "approve", str(self.share("riley", "other")))
+        self.hub("dana", "add", items=[{"id": "launch", "kind": "commitment", "summary": "Launch", "due_date": "2027-05-30",
+                                        "depends_on": ["riley-api"]}])
+        self.hub("dana", "refresh", "--today", "2027-05-01")
+        self.hub("riley", "change", items=[{"id": "api", "data": {"sprint_end_date": "2027-05-09"}},
+                                           {"id": "other", "summary": "Unrelated, renamed"}])
+        send()
+        self.hub("dana", "approve", str(next((self.base / "shared").rglob("proposals/riley/*api.json"))))
+        self.hub("dana", "approve", str(self.share("riley", "other")))
+        text = self.hub("dana", "refresh", "--today", "2027-05-02")
+        self.assertIn("Finish date moved from 2027-05-02 to 2027-05-09.", self.section(text, "What changed?"))
+        self.assertNotIn("other for the launch", text)
 
     def test_a_path_that_is_not_a_proposal_is_refused_plainly(self):
         self.assertIn("pending lists", self.refused("dana", "approve", "x.json"))

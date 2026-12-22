@@ -466,7 +466,7 @@ class Workspace:
         return text, view, alerts
 
     def _unknown_statuses(self):
-        return [f"{r['id']} has the status \"{r['status']}\", which means nothing here, so it counts as open. "
+        return [f"\"{r['summary']}\" has the status \"{r['status']}\", which means nothing here, so it counts as open. "
                 f"Change it to one of: {', '.join(status.ALLOWED[r['kind']])}."
                 for r in sorted(self.personal.records().values(), key=lambda r: r["id"]) if status.needs_fixing(r)]
 
@@ -499,8 +499,8 @@ class Workspace:
                                 and r["audience"] == f"personal:{me}"), key=lambda r: r["id"]):
             others = sorted({store[w]["owner"] for w in conflict["data"]["blocking"] if store[w]["owner"] != me})
             if others:
-                promise = conflict["about"][0]
-                notes.append(f"{promise} depends on work by {', '.join(others)}, who can't see your promise. "
+                promise = store[conflict["about"][0]]["summary"]
+                notes.append(f"\"{promise}\" depends on work by {', '.join(others)}, who can't see your promise. "
                              f"Share it with your team so they're told.")
         return notes
 

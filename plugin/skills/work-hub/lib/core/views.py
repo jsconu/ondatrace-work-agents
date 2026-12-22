@@ -127,6 +127,11 @@ class _Index:
         reach = self.reachable(record["id"])
         return bool(reach & self.scope) or bool(reach & self.owned_ids)
 
+    def upstream_of_mine(self):
+        """Everything my unfinished work depends on, however far back."""
+        return {ref for r in self.records if r["owner"] == self.identity and is_live(r)
+                for ref in depends_closure(self.by_id, r["id"])}
+
     def depends_on_mine(self, record_id):
         return bool(depends_closure(self.by_id, record_id) & self.owned_ids)
 
@@ -318,7 +323,9 @@ def _plain_items(module, identity, index, changes, told):
         return sorted((r for r in index.records if waiting(r)
                        and is_live(r) and index.in_scope(r, module, flag=False)), key=_due_key)
     if module == "what_changed":
-        return [r for r in index.records if (r["id"] in changes and index.in_scope(r, module, flag=False)) or r["id"] in told]
+        upstream = index.upstream_of_mine() if changes else set()
+        return [r for r in index.records if r["id"] in told or (r["id"] in changes and (
+            r["id"] in upstream or index.in_scope(r, module, flag=False)))]
     if module == "kpi_exceptions":
         return [r for r in index.of_kind("metric") if r["status"] in ("red", "amber") and index.in_scope(r, module, flag=False)]
     if module == "roadmap":

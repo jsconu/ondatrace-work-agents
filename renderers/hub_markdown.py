@@ -10,6 +10,7 @@ from renderers.markdown import LABELS
 
 BRIEF_LIMIT = 5
 EMPTY = {
+    "ondatrace_today": "no plan looks better than its evidence",
     "review_inbox": "nothing waiting",
     "decisions_due": "no decisions due",
     "kpi_exceptions": "no exceptions",
