@@ -32,6 +32,11 @@
       "when_empty": "nothing here",
       "ordering": "Latest useful decision date"
     },
+    "status_draft": {
+      "label": "Status draft",
+      "when_empty": "nothing to report yet",
+      "ordering": "Impact on commitments"
+    },
     "kpi_exceptions": {
       "label": "KPI exceptions",
       "when_empty": "no exceptions",
@@ -94,7 +99,8 @@
       "modules": [
         "ondatrace_today",
         "dependency_map",
-        "decision_log"
+        "decision_log",
+        "status_draft"
       ]
     },
     "own_business_outcomes": {
@@ -119,8 +125,7 @@
     }
   },
   "retired_modules": [
-    "idea_intake",
-    "status_draft"
+    "idea_intake"
   ],
   "fallback_modules": [
     "intake_queue"

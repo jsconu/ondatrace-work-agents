@@ -54,6 +54,10 @@ class MatchesTheSpecification(unittest.TestCase):
                         self.assertEqual(got["decisions_due"], want["decisions_due"])
                     if "modules" in want:
                         self.assertEqual([m["type"] for m in got["modules"]], want["modules"])
+                    if "status_draft" in want:
+                        draft = next(m for m in got["modules"] if m["type"] == "status_draft")
+                        self.assertEqual([(i["reason"].split(". ")[0].rstrip("."), i["record"]) for i in draft["items"]],
+                                         [(w["heading"], w["record"]) for w in want["status_draft"]])
 
     def test_four_viewers_each_get_a_different_first_action(self):
         actions = {

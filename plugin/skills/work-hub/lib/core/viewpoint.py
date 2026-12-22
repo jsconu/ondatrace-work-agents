@@ -16,9 +16,10 @@ class Viewpoint:
 
     changes: {record id: what changed} since they last looked. told: records
     they were informed about. today: an ISO date, or None with day numbers.
+    for_team: the records are what a whole team shares, not just this person's.
     """
 
-    def __init__(self, records, identity, profile, registry, layout=(), changes=None, told=(), today=None):
+    def __init__(self, records, identity, profile, registry, layout=(), changes=None, told=(), today=None, for_team=False):
         self.by_id = {r["id"]: r for r in records}
         self.records = records
         self.identity = identity
@@ -27,6 +28,7 @@ class Viewpoint:
         self.changes = changes or {}
         self.told = set(told)
         self.today = today
+        self.for_team = for_team
         self.scope = set()
         self.module_scopes = {}
         self.spans = {name: spec.get("spans_responsibilities", False) for name, spec in registry["modules"].items()}

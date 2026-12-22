@@ -106,7 +106,7 @@ def build_view(identity: str, profile: dict, store, model: dict, registry: dict,
 
         def item(record, reason, flagged):
             return {"module": name, "record": record["id"], "reason": reason, "summary": record["summary"],
-                    "basis": record["basis"], "evidence": _visible_refs(record, index) if record["id"] else [],
+                    "basis": record["basis"], "evidence": _visible_refs(record, index) if record["id"] and (flagged or section.links) else [],
                     "flagged": flagged}
 
         found = section.flags(index)

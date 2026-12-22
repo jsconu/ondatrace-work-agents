@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LIB_PARTS = {
     "core": sorted(p.name for p in (ROOT / "core").glob("*.py") if p.name not in ("service.py", "validate.py", "replay.py")),
-    "renderers": ["__init__.py", "markdown.py", "hub_markdown.py"],
+    "renderers": ["__init__.py", "markdown.py", "hub_markdown.py", "status_draft.py"],
     "schemas": None,
     "modules": None,
 }

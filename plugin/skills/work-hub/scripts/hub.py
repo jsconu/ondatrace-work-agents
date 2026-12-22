@@ -19,6 +19,8 @@ Commands:
   change    --file PATH | - [--agreed yes|no]  edit only the details named, by id
   done      RECORD_ID                        mark a record done
   history   RECORD_ID                        earlier versions of one record
+  status-draft  [--since YYYY-MM-DD] [--team PATH --group NAME]
+                                             print a status update to check and send. Writes nothing
   refresh   [--today YYYY-MM-DD] [--brief]   rebuild hub.md from the profile, records and joined teams
 
 Team commands (shared folders, see docs/TEAM_PILOT.md in the repository):
@@ -51,6 +53,7 @@ from core.profile import INTERVIEW_QUESTIONS, apply_edit, interview_gaps, save_p
 from core.files import save_json  # noqa: E402
 from core.workspace import PersonalFolder, TeamFolderSource, Workspace  # noqa: E402
 from renderers.hub_markdown import render_brief, render_hub  # noqa: E402
+from renderers.status_draft import render_status_draft  # noqa: E402
 from renderers.markdown import render_preview  # noqa: E402
 
 LIB = Path(sys.modules["core"].__file__).resolve().parent.parent
@@ -215,6 +218,12 @@ def cmd_refresh(args, folder: Path) -> str:
     return render_brief(view, PersonalFolder(folder).profile()["title"]) if args.brief else text
 
 
+def cmd_status_draft(args, folder: Path) -> str:
+    if bool(args.team) != bool(args.group):
+        raise ContractError("give both --team and --group, or neither for a draft of your own")
+    return render_status_draft(_workspace(folder).status_draft(_today(args), args.since, args.group))
+
+
 def _snapshot(paths) -> dict:
     """Content of every workspace file, to report what a command changed."""
     seen = {}
@@ -252,6 +261,8 @@ def main(argv=None) -> int:
     p = sub.add_parser("add"); p.add_argument("--file", required=True); p.add_argument("--today")
     p = sub.add_parser("change"); p.add_argument("--file", required=True); p.add_argument("--today")
     p.add_argument("--agreed", choices=["yes", "no"], help="did the person a promise was made to accept its new date?")
+    p = sub.add_parser("status-draft"); p.add_argument("--since"); p.add_argument("--today")
+    p.add_argument("--team"); p.add_argument("--group")
     p = sub.add_parser("history"); p.add_argument("record")
     p = sub.add_parser("identify"); p.add_argument("--identity", required=True)
     p = sub.add_parser("done"); p.add_argument("record"); p.add_argument("--today")

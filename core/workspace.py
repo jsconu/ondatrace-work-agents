@@ -21,15 +21,17 @@ from datetime import date
 from pathlib import Path
 
 from . import status
-from .access import build_model, visible_records
+from .access import build_model, covers, visible_records
 from .changes import compare, snapshot
 from .contracts import ContractError, validate_record, write_record
 from .entity_resolution import suggest_matches
 from .files import save_json, save_text
 from .organization import Organization
 from .pipeline import apply
+from .sections import SECTIONS
 from .sharing import TeamFolder, approve, is_published, preview, propose
 from .sync_copies import conflict_copies, copies_of, is_original
+from .viewpoint import Viewpoint
 from .views import build_view
 
 
@@ -482,6 +484,36 @@ class Workspace:
         self.personal.save_hub(text)
         self.personal.save_state(dict(state, last_refresh=today, baseline=baseline, baseline_date=since, latest=now))
         return text, view, alerts
+
+    def status_draft(self, today, since=None, group=None):
+        """A status update to check and send. Writes nothing. Returns {"headings", "promises", "since", "group", "title"}.
+
+        With a group, it's drafted only from records that whole group can already
+        read. Private records are gone before anything is worked out, so they
+        can't show through as a risk or a count.
+        """
+        self._real_date("since", since or today)
+        profile = self.personal.profile()
+        if not profile["confirmed"]:
+            raise ContractError("confirm the profile before drafting a status")
+        me = profile["identity"]
+        store, model, _ = self.combined()
+        shared = lambda records: {rid: r for rid, r in records.items() if covers(group, r["audience"], model)}
+        if group is not None:
+            if group not in [t.group for t in self.teams]:
+                raise ContractError(f"this workspace hasn't joined {group}")
+            store = shared(store)
+        store, _, _ = apply(store, [], 0, model, today=today, org=self.organization(model))
+        if group is not None:
+            store = shared(store)
+        index = Viewpoint(visible_records(me, store, model), me, profile, self.registry, today=today, for_team=group is not None)
+        section = SECTIONS["status_draft"]
+        headings = {}
+        for heading, record, words in section.entries(index, since):
+            headings.setdefault(heading, []).append({"record": record["id"], "summary": record["summary"], "words": words,
+                                                     "promise": status.is_promise(record)})
+        return {"title": profile["title"], "today": today, "since": since, "group": group, "headings": headings,
+                "promises": len(section.promises(index))}
 
     def _unknown_statuses(self):
         return [f"\"{r['summary']}\" has the status \"{r['status']}\", which means nothing here, so it counts as open. "

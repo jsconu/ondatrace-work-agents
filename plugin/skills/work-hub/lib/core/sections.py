@@ -11,6 +11,8 @@ numbers.
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 from .graph import depends_closure, latest_forecast
 from .risk import deadline, describe, finish_phrase
 from .status import is_decided, is_live, is_promise
@@ -73,6 +75,7 @@ class Section:
     """What every section does unless it says otherwise: flag nothing and list nothing."""
 
     name = None
+    links = True  # show linked records under each item
 
     def __init_subclass__(cls):
         SECTIONS[cls.name] = cls()
@@ -255,6 +258,115 @@ class DecisionLog(Section):
 
     def lists(self, index):
         return [r for r in index.of_kind("decision") if index.in_scope(r, self.name, flag=False)]
+
+
+class StatusDraft(Section):
+    """A status update for the person to check and send themselves.
+
+    Every line comes from one record and says where it stands in the record's
+    own terms: a promise, a plan, a forecast or a confirmed date. It never calls
+    anything "on track", because no record says that. A record appears once,
+    under the first heading that fits. Notes and sources marked
+    no_redistribute stay out.
+    """
+
+    name = "status_draft"
+    links = False
+    AT_RISK, DECISIONS, FINISHED, NEXT, WAITING, CHECK = HEADINGS = (
+        "At risk", "Decisions needed", "Finished", "Coming up", "Waiting on others", "Check before sending")
+    PERIOD = 7  # days back for finished work, unless the person picks a date
+    AHEAD = 14  # days ahead for upcoming work
+
+    def lists(self, index):
+        out = []
+        for heading, record, words in self.entries(index):
+            # A promise at risk is explained at the top of the page already.
+            out.append(dict(record, words=f"{heading}." if heading == self.AT_RISK else f"{heading}. {words}"))
+        return out
+
+    def reason(self, record, index):
+        return record["words"]
+
+    def promises(self, index) -> list:
+        """The open promises this draft covers."""
+        return [r for r in self._covered(index) if is_promise(r) and is_live(r) and not waiting_on(r)]
+
+    def _covered(self, index):
+        """My work, what it depends on, and what my responsibilities name, plus follow-ups to those decisions."""
+        whole_team = index.for_team and not index.scope
+        upstream = index.upstream_of_mine()
+        covered = {r["id"] for r in index.records
+                   if whole_team or r["id"] in upstream or index.in_scope(r, self.name, flag=False)}
+        covered |= {r["id"] for r in index.of_kind("followup") if covered & set(r.get("depends_on", []))}
+        return sorted((r for r in index.records if r["id"] in covered and not index.shadows_my_record(r)
+                       and not r.get("data", {}).get("no_redistribute")), key=due_key)
+
+    def entries(self, index, since=None) -> list:
+        """[(heading, record, words)] in the order they're read."""
+        today = index.today
+        since = since or (today and (date.fromisoformat(today) - timedelta(days=self.PERIOD)).isoformat())
+        ahead = today and (date.fromisoformat(today) + timedelta(days=self.AHEAD)).isoformat()
+        whose = lambda r: "" if r["owner"] == index.identity else f" Owner: {r['owner']}."
+        why = {ref: c for c in index.open_conflicts() for ref in c.get("about", [])}
+        risky = index.at_risk_commitments()
+        covered, found = self._covered(index), []
+        for record in covered:
+            due = record.get("due_date")
+            if not is_live(record) or waiting_on(record) or not (is_promise(record) or record["kind"] in ("work_item", "followup")):
+                continue
+            if is_promise(record) and record["id"] in risky:
+                conflict = why[record["id"]]
+                question = conflict.get("data", {}).get("question")
+                found.append((self.AT_RISK, record, f"{conflict['summary']}.{whose(record)}" + (f" To settle: {question}" if question else "")))
+            elif due and today and due < today:
+                words = f"Promised for {due} and not finished." if is_promise(record) else f"Was due {due}."
+                found.append((self.AT_RISK, record, words + whose(record)))
+        for record in covered:
+            if record["kind"] != "decision":
+                continue
+            due = record.get("data", {}).get("deadline_day", record.get("due_date", record.get("due_day")))
+            if record["status"] == "requested":
+                found.append((self.DECISIONS, record, ("No date set." if due is None else f"Needed by {describe(due)}.") + whose(record)))
+            elif record["status"] == "awaiting_customer_confirmation":
+                found.append((self.DECISIONS, record, "Approved, waiting for the customer to confirm."))
+        if today:
+            for record in covered:
+                if (record["kind"] in ("work_item", "commitment", "followup", "decision") and not is_live(record)
+                        and record["status"] != "awaiting_customer_confirmation" and since <= record.get("updated_date", "") <= today):
+                    found.append((self.FINISHED, record, f"{record['status'].replace('_', ' ').capitalize()} {record['updated_date']}."))
+        for record in covered:
+            when, words = self._when(index, record)
+            if is_live(record) and not waiting_on(record) and when is not None and (isinstance(when, int) or not today or when <= ahead):
+                found.append((self.NEXT, record, words + whose(record)))
+        for record in covered:
+            if is_live(record) and waiting_on(record):
+                found.append((self.WAITING, record, Section.reason(self, record, index)))
+        found += [(self.CHECK, metric, reason) for metric, reason in SECTIONS["ondatrace_today"].flags(index)]
+        found += [(self.CHECK, record, "No date yet.") for record in self.promises(index) if deadline(record) is None]
+        seen, out = set(), []
+        for entry in found:
+            if entry[1]["id"] not in seen:
+                seen.add(entry[1]["id"])
+                out.append(entry)
+        return out
+
+    @staticmethod
+    def _when(index, record):
+        """(date, how sure it is). A forecast is never worded as a promise."""
+        if is_promise(record) or record["kind"] == "followup":
+            due = deadline(record)
+            return due, f"{'Promised for' if is_promise(record) else 'Due'} {describe(due)}."
+        if record["kind"] != "work_item":
+            return None, ""
+        forecast = latest_forecast(index.by_id, record["id"])
+        expected = forecast and forecast.get("data", {}).get("full_delivery_date")
+        if expected:
+            sure = f"Confirmed for {expected}." if forecast["status"] == "confirmed" else f"Expected {expected}, not confirmed."
+            return expected, sure
+        if record.get("due_date"):
+            return record["due_date"], f"Due {record['due_date']}."
+        planned = record.get("data", {}).get("sprint_end_date")
+        return planned, f"Planned to finish {planned}."
 
 
 class DecisionsDue(Section):

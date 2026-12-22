@@ -166,6 +166,7 @@
           "ondatrace_today",
           "dependency_map",
           "decision_log",
+          "status_draft",
           "what_changed",
           "my_next_actions",
           "waiting_on_others"
@@ -185,7 +186,17 @@
         "action": {
           "id": "verify_forecast_find_owner_draft_decision_request",
           "target": "conflict-commitment-17"
-        }
+        },
+        "status_draft": [
+          {
+            "heading": "At risk",
+            "record": "commitment-17"
+          },
+          {
+            "heading": "Check before sending",
+            "record": "metric-portal-plan"
+          }
+        ]
       },
       "sponsor-1": {
         "modules": [
@@ -259,7 +270,21 @@
         "action": {
           "id": "follow_up_on_decision_request",
           "target": "decision-4"
-        }
+        },
+        "status_draft": [
+          {
+            "heading": "At risk",
+            "record": "commitment-17"
+          },
+          {
+            "heading": "Decisions needed",
+            "record": "decision-4"
+          },
+          {
+            "heading": "Check before sending",
+            "record": "metric-portal-plan"
+          }
+        ]
       },
       "sponsor-1": {
         "modules": [
@@ -329,7 +354,21 @@
         "action": {
           "id": "track_customer_follow_up",
           "target": "followup-decision-4-commitment-17"
-        }
+        },
+        "status_draft": [
+          {
+            "heading": "Decisions needed",
+            "record": "decision-4"
+          },
+          {
+            "heading": "Coming up",
+            "record": "followup-decision-4-commitment-17"
+          },
+          {
+            "heading": "Coming up",
+            "record": "commitment-17"
+          }
+        ]
       },
       "sponsor-1": {
         "highlights": [
