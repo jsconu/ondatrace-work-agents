@@ -92,6 +92,8 @@ From what they pasted, write their current items as a JSON list and run `add`. E
 
 Dates are `YYYY-MM-DD`. Every record in a personal hub belongs to the person; name other people only in `waiting_on`. A record can point at a shared team record with `depends_on`. For work that has a planned finish, put it in `"data": {"sprint_end_date": "YYYY-MM-DD"}`. Copy no one else's private details into a record, and keep out anything they asked to keep private.
 
+**Changing a record.** `add` replaces the whole record, so anything you leave out is lost and a finished item reopens. To change one detail, copy the full record from `records.json`, change only that detail, and send the whole record back with `add`. Then read it back and check that nothing else changed.
+
 ## 5. Confirm and save
 
 The profile in their folder is a draft until the person confirms all of it and has said yes or no to every suggestion. Don't upload a draft to SharePoint, OneDrive or Google Drive. Once they've confirmed, run `confirm`, which refuses while any suggestion is unanswered. Layout choices are saved with the profile and kept whenever the profile changes. A changed profile needs confirming again.

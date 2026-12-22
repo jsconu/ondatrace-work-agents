@@ -7,7 +7,7 @@ The hub gets better for each person from what they correct. The rules they appro
 1. Finish what they asked for first. Never hold up an answer to ask for feedback.
 2. Say what you got wrong, check the evidence again and fix the answer. If the evidence contradicts the correction, show it and let them decide.
 3. Sort what you learned:
-   - **A fact about one item** ("the vendor date is May 15"). Update that record with `add`. It isn't a rule.
+   - **A fact about one item** ("the vendor date is May 15"). Change that record, as described under "Changing a record" in `SKILL.md`. It isn't a rule.
    - **A layout choice** ("put reviews first"). Use `edit`.
    - **A working rule**, meaning a lasting preference or judgment ("don't raise a review until it has waited two days"). Offer to save it, as described below.
    - **A problem with the skill**, meaning it would get this wrong for anyone. See the last section.
