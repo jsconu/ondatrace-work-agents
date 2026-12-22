@@ -17,6 +17,7 @@ The plugin is one skill: written instructions plus a Python script that Claude r
 
 - **Reads** what you paste, the sources you name, your hub folder and any team folder you join.
 - **Writes** your hub to the folder you choose: `profile.json`, `records.json`, `state.json` and `hub.md`. `profile.json` describes your work as you confirmed it, so the hub knows what to show.
+- **Remembers your corrections, only when you say yes.** Claude can save a short working rule, such as "don't raise a review until it has waited two days", in `rules.md` in your hub folder and follow it next time. Ask "What have you learned?" to see, change or retire your rules. They stay out of team folders, and the plugin never changes its own instructions.
 - **Uploads, if you keep your hub in SharePoint, OneDrive or Google Drive.** Claude uses the connector you've already set up to download your hub files and save the changed ones back, replacing the older copies. It asks before the first upload.
 - **Shares with your team, only when you say yes.** Your proposed summary is saved in the team's group folder. Everyone who can open that folder can read it right away. It appears in teammates' hubs after the group's publisher approves it.
 - **Creates folders and a member list** if you're the publisher and ask it to set up a team folder.

@@ -1,10 +1,10 @@
 # Privacy
 
-This covers the Ondatrace Org Agents plugin. Last updated December 19, 2026.
+This covers the Ondatrace Org Agents plugin. Last updated December 21, 2026.
 
 **Ondatrace receives nothing.** The plugin has no server, account, analytics or tracking. It makes no network connections of its own.
 
-**What it stores.** The plugin saves a profile of your work (your title, responsibilities, outcomes, sources and topics to keep private), your work items, when you last refreshed, and the hub page itself. These are ordinary files in the folder you choose. If you join a team, the summaries you agree to share, the member list and who approved what are saved in that team's folder.
+**What it stores.** The plugin saves a profile of your work (your title, responsibilities, outcomes, sources and topics to keep private), your work items, when you last refreshed, the hub page itself, and any working rules you ask Claude to remember. These are ordinary files in the folder you choose. If you join a team, the summaries you agree to share, the member list and who approved what are saved in that team's folder.
 
 **What it uses.** Only what you paste, the sources you name, and the hub and team folders you point it to. Its instructions tell Claude not to search your other chats or Claude's memory.
 

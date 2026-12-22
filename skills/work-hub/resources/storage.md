@@ -1,6 +1,6 @@
 # Where the hub files live
 
-The hub is a handful of small files: `profile.json`, `records.json`, `state.json` and `hub.md`, plus a shared group folder if the person works with a team. Pick the place once, at setup, and use it every time.
+The hub is a handful of small files: `profile.json`, `records.json`, `state.json` and `hub.md`, `rules.md` once the person has saved a working rule, plus a shared group folder if the person works with a team. Pick the place once, at setup, and use it every time.
 
 ## 1. A folder on their computer
 
@@ -14,7 +14,7 @@ Every time:
 
 1. Download the files from their hub folder into a local working folder, for example `work-hub/`. For a team, also download the group folder (`members.json`, `organization.json` if there is one, `index.json`, and the `contributions/` and `proposals/` folders) into a matching local path.
 2. Run the commands with `--dir work-hub`.
-3. Each command that changes something ends with `CHANGED_FILES_JSON: [...]`. Tell the person which files those are, then upload exactly those back to the same place, replacing the older copies, and nothing else. The first time, get their yes before uploading. Never upload a file the command didn't list.
+3. Each command that changes something ends with `CHANGED_FILES_JSON: [...]`. Tell the person which files those are, then upload exactly those back to the same place, replacing the older copies, and nothing else. The first time, get their yes before uploading. Never upload a file the command didn't list, except `rules.md` after the person approves a change to it (see `learning.md`).
 4. If the connector can't write, give the person the changed files to save themselves, and say which folder each goes in.
 
 Files whose names end in something like `-LAPTOP`, ` (1)` or `(conflicted copy)` are sync conflict copies. The hub reports them and ignores them. Ask the person which version to keep; don't merge them yourself.
