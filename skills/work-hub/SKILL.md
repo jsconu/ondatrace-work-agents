@@ -122,3 +122,7 @@ Offer once, after the first week, to set up a scheduled task in Claude that runs
 Feedback goes to the address in `FEEDBACK.md`. Mention it once, after their first real refresh.
 
 Ask about changes once after the first week. After that, ask only when their responsibilities materially change. Preserve every manual edit when you regenerate the hub.
+
+## 8. Learn from corrections
+
+At the start of a session, read `rules.md` in the person's hub folder if it exists, and follow it. When they correct a judgment, point out something you missed or state a lasting preference, follow `resources/learning.md`: fix the answer, then offer to save a one-sentence rule for next time. Save a rule only when they say yes, keep it in their own folder, and never edit this skill. "What have you learned?" lists their rules.

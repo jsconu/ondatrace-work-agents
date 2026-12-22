@@ -116,6 +116,7 @@ It needs nothing installed beyond Python, which Claude's environment already has
 - A shared summary carries no structured fields unless the author names them, and the preview lists every one that travels.
 - Saving the same record twice changes nothing, so versions only move when something actually changed.
 - The skill and `core/` use only the Python standard library. Where jsonschema is installed, a test checks the built-in schema checker gives the same verdict on every fixture and on deliberately broken variants.
+- Rules a person approves are kept in `rules.md` in their own folder, and no command changes them. The assistant applies them; the script doesn't read them.
 - Every command that changes files lists exactly which ones, so the assistant can save just those back to SharePoint or Drive. Sync conflict copies are reported and never read.
 - The packaged skill, unzipped into an empty folder, takes a fresh user from a pasted work sample to a confirmed profile and a workspace. New work and finished items show up on the next refresh, and layout edits survive.
 

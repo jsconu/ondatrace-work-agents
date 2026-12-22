@@ -52,6 +52,7 @@ class PackagedSkill(unittest.TestCase):
         self.assertIn("work-hub/LICENSE", self.names)
         self.assertIn("work-hub/resources/storage.md", self.names)
         self.assertIn("work-hub/resources/team-setup.md", self.names)
+        self.assertIn("work-hub/resources/learning.md", self.names)
         self.assertIn("work-hub/FEEDBACK.md", self.names)
         self.assertFalse([n for n in self.names if "examples/" in n or "tests/" in n or "demo" in n])
 
@@ -59,6 +60,21 @@ class PackagedSkill(unittest.TestCase):
         with zipfile.ZipFile(build(Path(self.tmp.name) / "again.skill")) as zf:
             text = zf.read("work-hub/SKILL.md").decode()
         self.assertTrue(text.startswith("---\nname: work-hub\ndescription: "))
+
+    def test_saved_rules_survive_every_command(self):
+        """rules.md is written by the assistant, so the script must leave it alone."""
+        folder = self.home / "ruled"
+        run = lambda *a, stdin=None: subprocess.run(
+            [sys.executable, "-I", str(self.cli), "--dir", str(folder), *a],
+            input=stdin, capture_output=True, text=True, cwd=self.home, check=True).stdout
+        run("init", "--title", "analyst")
+        rules = "# Working rules\n\n## W-1\n- Rule: Keep briefs under ten lines.\n- Status: active\n"
+        (folder / "rules.md").write_text(rules)
+        run("confirm")
+        run("add", "--file", "-", stdin='[{"id": "recap", "kind": "followup", "summary": "Send the recap"}]')
+        output = run("done", "recap") + run("refresh") + run("refresh", "--brief")
+        self.assertEqual((folder / "rules.md").read_text(), rules)
+        self.assertNotIn("rules.md", output)
 
     def test_fresh_user_builds_revises_and_refreshes(self):
         # Build
