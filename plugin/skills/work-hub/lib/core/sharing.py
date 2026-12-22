@@ -24,6 +24,7 @@ from pathlib import Path
 
 from .access import audience_members, can_read, covers
 from .contracts import ContractError, next_version, validate_record
+from .files import save_json
 from .sync_copies import is_original
 
 REF_FIELDS = ("evidence", "depends_on", "about", "supports")
@@ -117,6 +118,32 @@ def approve(proposal: dict, approver: str, publishers: dict) -> dict:
     return approved
 
 
+def read_index(folder: Path):
+    """The group's index, {} if there isn't one yet, or None if it's damaged."""
+    path = Path(folder) / "index.json"
+    if not path.exists():
+        return {}
+    try:
+        # Indexes written on Windows before 0.1.2 used backslashes.
+        return json.loads(path.read_text(encoding="utf-8").replace("\\\\", "/"))
+    except ValueError:
+        return None
+
+
+def is_published(folder: Path, approved: dict) -> bool:
+    """Did this exact approval get all the way into the index, with its file in place?"""
+    folder, record = Path(folder), approved["record"]
+    content = lambda r: {k: v for k, v in r.items() if k not in ("version", "supersedes")}
+    files = [p for p in (folder / "contributions" / approved["proposed_by"]).glob(f"{record['id']}@*.json") if is_original(p)]
+    if not files:
+        return False
+    latest = max((json.loads(p.read_text(encoding="utf-8"))["record"] for p in files), key=lambda r: r["version"])
+    index = read_index(folder) or {}
+    known = set(index.get("applied", [])) | {p for c in index.get("conflicts", []) for p in c["contributions"]}
+    return content(latest) == content(record) \
+        and f"contributions/{approved['proposed_by']}/{record['id']}@{latest['version']}.json" in known
+
+
 class TeamFolder:
     """One group's shared folder."""
 
@@ -154,32 +181,52 @@ class TeamFolder:
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.exists():
             raise ContractError(f"{owner} already contributed version {record['version']} of {record['id']}")
-        target.write_text(json.dumps({
+        save_json(target, {
             "record": record,
             "base_version": base_version,
             "proposed_by": owner,
             "approved_by": approved["approved_by"],
             "dropped_links": approved["dropped"],
-        }, indent=2) + "\n", encoding="utf-8")
+        })
         return target
 
+    def publish_approved(self, approved: dict) -> dict:
+        """Publish one approval exactly once, picking up wherever an earlier attempt stopped."""
+        who = approved["approved_by"]
+        report = self.publish(who)  # anything approved earlier that never reached the index
+        if is_published(self.path, approved):
+            return report
+        entry = self._index()["records"].get(approved["record"]["id"])
+        if entry is None:
+            base = None
+        elif (self.path / entry["path"]).exists():
+            base = entry["version"]
+        else:  # the index counted a file that never arrived, so write that version again
+            base = entry["version"] - 1 or None
+        self.contribute(approved, base)
+        again = self.publish(who)
+        return {k: report[k] + again[k] for k in report}
+
     def _index(self) -> dict:
-        path = self.path / "index.json"
-        if path.exists():
-            # Indexes written on Windows before 0.1.2 used backslashes.
-            return json.loads(path.read_text(encoding="utf-8").replace("\\\\", "/"))
-        return {"group": self.group, "publisher": self.publisher, "records": {}, "applied": [], "conflicts": []}
+        index = read_index(self.path)
+        if index is None:
+            raise ContractError(f"{self.group}'s index.json can't be read, probably because a save or upload stopped halfway. "
+                                f"{self.publisher} can fix it: run pending, then approve what it lists.")
+        return index or {"group": self.group, "publisher": self.publisher, "records": {}, "applied": [], "conflicts": []}
 
     def publish(self, who: str) -> dict:
         """The designated publisher folds new contributions into the index.
 
         A contribution whose base version is no longer current is flagged as a
         conflict and left out, so nobody's edit silently replaces another's.
-        Running publish again applies nothing new.
+        Running publish again applies nothing new. A missing or damaged index
+        is rebuilt, because the contributions hold everything it says.
         """
         if who != self.publisher:
             raise ContractError(f"only {self.publisher} publishes the {self.group} index")
-        index = self._index()
+        damaged = read_index(self.path) is None
+        index = {"group": self.group, "publisher": self.publisher, "records": {}, "applied": [], "conflicts": []} \
+            if damaged else self._index()
         known = set(index["applied"]) | {p for c in index["conflicts"] for p in c["contributions"]}
         pending = []
         root = self.path / "contributions"
@@ -210,8 +257,8 @@ class TeamFolder:
                 }
                 index["conflicts"].append(conflict)
                 report["conflicts"].append(conflict)
-        (self.path / "index.json").parent.mkdir(parents=True, exist_ok=True)
-        (self.path / "index.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+        if pending or damaged or not (self.path / "index.json").exists():
+            save_json(self.path / "index.json", index)
         return report
 
     # Reading ----------------------------------------------------------------
@@ -220,11 +267,15 @@ class TeamFolder:
         """Published records for a member. Anyone else gets nothing, not even a count."""
         if who not in self.members:
             return []
-        index = self._index()
-        records = []
-        for entry in index["records"].values():
-            records.append(json.loads((self.path / entry["path"]).read_text(encoding="utf-8"))["record"])
+        paths = [self.path / entry["path"] for entry in self._index()["records"].values()]
+        records = [json.loads(p.read_text(encoding="utf-8"))["record"] for p in paths if p.exists()]
         return sorted(records, key=lambda r: r["id"])
+
+    def missing(self, who: str) -> list:
+        """Ids the index lists whose file never arrived."""
+        if who not in self.members:
+            return []
+        return sorted(rid for rid, entry in self._index()["records"].items() if not (self.path / entry["path"]).exists())
 
     def conflicts(self, who: str) -> list:
         if who not in self.members:

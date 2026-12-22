@@ -48,6 +48,7 @@ for candidate in (HERE.parent / "lib", HERE.parents[2]):
 
 from core.contracts import ContractError  # noqa: E402
 from core.profile import INTERVIEW_QUESTIONS, apply_edit, interview_gaps, save_profile, validate_profile  # noqa: E402
+from core.files import save_json  # noqa: E402
 from core.workspace import PersonalFolder, TeamFolderSource, Workspace  # noqa: E402
 from renderers.hub_markdown import render_brief, render_hub  # noqa: E402
 from renderers.markdown import render_preview  # noqa: E402
@@ -167,8 +168,7 @@ def cmd_team_init(args, folder: Path) -> str:
     if (target / "members.json").exists():
         raise ContractError(f"{target} is already set up")
     target.mkdir(parents=True, exist_ok=True)
-    (target / "members.json").write_text(json.dumps(
-        {"group": args.group, "publisher": args.publisher, "members": members}, indent=2) + "\n", encoding="utf-8")
+    save_json(target / "members.json", {"group": args.group, "publisher": args.publisher, "members": members})
     return (f"Set up {target} for {len(members)} people. Make sure your storage permissions let exactly "
             f"these people open it: {', '.join(members)}.")
 
@@ -200,6 +200,8 @@ def cmd_pending(args, folder: Path) -> str:
     lines = []
     for path in team.pending(profile["identity"]):
         lines.append(str(path))
+        if team.unfinished(team.load(path)):
+            lines.append("  Approved earlier, but publishing wasn't finished. Approve it again to finish.")
         lines += [f"  Can't be approved yet: {c.name} is a duplicate of it. Keep one and delete the other." for c in team.copies(path)]
     return "\n".join(lines) or "Nothing waiting."
 
@@ -214,7 +216,7 @@ def cmd_refresh(args, folder: Path) -> str:
 
 
 def _snapshot(paths) -> dict:
-    """Content of every hub file, to report what a command changed."""
+    """Content of every workspace file, to report what a command changed."""
     seen = {}
     for root in paths:
         root = Path(root)

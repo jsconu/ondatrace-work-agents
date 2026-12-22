@@ -25,9 +25,10 @@ from .access import build_model, visible_records
 from .changes import compare, snapshot
 from .contracts import ContractError, validate_record, write_record
 from .entity_resolution import suggest_matches
+from .files import save_json, save_text
 from .organization import Organization
 from .pipeline import apply
-from .sharing import TeamFolder, approve, preview, propose
+from .sharing import TeamFolder, approve, is_published, preview, propose
 from .sync_copies import conflict_copies, copies_of, is_original
 from .views import build_view
 
@@ -49,7 +50,7 @@ class PersonalFolder:
         return json.loads(target.read_text(encoding="utf-8")) if target.exists() else default
 
     def _write(self, name, data):
-        (self.path / name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        save_json(self.path / name, data)
 
     def profile(self):
         profile = self._read("profile.json")
@@ -79,7 +80,7 @@ class PersonalFolder:
         self._write("state.json", state)
 
     def save_hub(self, text):
-        (self.path / "hub.md").write_text(text, encoding="utf-8")
+        save_text(self.path / "hub.md", text)
 
 
 class MemoryPersonal:
@@ -150,10 +151,12 @@ class TeamFolderSource:
     def conflicts(self, who, model):
         return self._folder(model).conflicts(who)
 
+    def missing(self, who, model):
+        return self._folder(model).missing(who)
+
     def submit(self, proposal):
         target = self.root / self.group / "proposals" / proposal["proposed_by"] / f"{proposal['source']}.json"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(proposal, indent=2) + "\n", encoding="utf-8")
+        save_json(target, proposal)
         return target
 
     def pending(self, who=None):
@@ -161,7 +164,14 @@ class TeamFolderSource:
             raise ContractError(f"only {self.publisher} reviews proposals for {self.group}")
         base = self.root / self.group / "proposals"
         found = sorted(base.glob("*/*.json")) if base.exists() else []
-        return [p for p in found if is_original(p) and not json.loads(p.read_text(encoding="utf-8")).get("approved_by")]
+        return [p for p in found if is_original(p) and self._waiting(json.loads(p.read_text(encoding="utf-8")))]
+
+    def _waiting(self, proposal):
+        return not proposal.get("approved_by") or self.unfinished(proposal)
+
+    def unfinished(self, proposal):
+        """Marked approved, but publishing stopped before the summary got through."""
+        return bool(proposal.get("approved_by")) and not is_published(self.folder, proposal)
 
     def copies(self, handle):
         """Duplicate files that make this proposal unsafe to approve."""
@@ -175,11 +185,9 @@ class TeamFolderSource:
         return json.loads(path.read_text(encoding="utf-8"))
 
     def accept(self, handle, approved, model):
-        folder = self._folder(model)
-        current = next((r for r in folder.read(approved["approved_by"]) if r["id"] == approved["record"]["id"]), None)
-        folder.contribute(approved, None if current is None else current["version"])
-        report = folder.publish(approved["approved_by"])
-        Path(handle).write_text(json.dumps(approved, indent=2) + "\n", encoding="utf-8")
+        """Contribution, index, then the mark. Stopping anywhere is fine: approving again finishes the rest."""
+        report = self._folder(model).publish_approved(approved)
+        save_json(handle, approved)
         return report
 
 
@@ -196,6 +204,12 @@ class MemoryTeam:
 
     def conflicts(self, who, model):
         return list(self._conflicts) if who in self.members else []
+
+    def missing(self, who, model):
+        return []
+
+    def unfinished(self, proposal):
+        return False
 
     def submit(self, proposal):
         self.proposals.append(copy.deepcopy(proposal))
@@ -352,8 +366,10 @@ class Workspace:
         """Keep the version each change replaced."""
         history = self.personal.history()
         for record_id, old in before.items():
-            if after[record_id]["version"] != old["version"]:
-                history.setdefault(record_id, []).append({"replaced_on": today, "record": old})
+            kept = history.get(record_id, [])
+            # The last check is for a change that stopped after saving history, then ran again.
+            if after[record_id]["version"] != old["version"] and not (kept and kept[-1]["record"]["version"] == old["version"]):
+                history[record_id] = kept + [{"replaced_on": today, "record": old}]
         if history:
             self.personal.save_history(history)
 
@@ -403,6 +419,8 @@ class Workspace:
                 origin[record["id"]] = team.group
             if team.publisher == me:
                 notes += [c["question"] for c in team.conflicts(me, model)]
+            notes += [f"{rid} was approved, but its file is missing from {team.group}. {team.publisher} can finish it: "
+                      f"run pending, then approve what it lists." for rid in team.missing(me, model)]
         return store, model, notes
 
     def organization(self, model):
@@ -530,7 +548,8 @@ class Workspace:
         """The team's publisher approves one proposal and publishes it."""
         me = self.personal.profile()["identity"]
         proposal = team.load(handle)
-        if proposal.get("approved_by"):
+        finishing = team.unfinished(proposal)
+        if proposal.get("approved_by") and not finishing:
             return f"Already approved by {proposal['approved_by']}."
         copies = team.copies(handle)
         if copies:
@@ -540,4 +559,6 @@ class Workspace:
         approved = approve(proposal, me, {team.group: [team.publisher]})
         report = team.accept(handle, approved, self.model([team]))
         flagged = f" {len(report['conflicts'])} edit(s) need reconciling." if report["conflicts"] else ""
+        if finishing:
+            return f"Finished publishing {proposal['record']['id']} to {team.group}. An earlier approval stopped halfway.{flagged}"
         return f"Approved and published {proposal['record']['id']} to {team.group}.{flagged}"
