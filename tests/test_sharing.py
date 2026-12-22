@@ -92,7 +92,7 @@ class SummaryReachesTheGroup(Base):
         self.assertIn('"Engineering confirms full delivery on day 18"', text)
         self.assertIn("5 people", text)
         self.assertNotIn("outsider-1", text)
-        self.assertIn("until a publisher for this group approves it", text)
+        self.assertIn("only after a publisher for this group approves it", text)
 
     def test_only_the_groups_publisher_can_approve(self):
         proposal = propose(STORE["forecast-412"], "eng-1", GROUP, "Day 18", STORE, MODEL)

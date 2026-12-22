@@ -34,7 +34,7 @@ class SchemaIssue:
 def _schemas():
     by_ref = {}
     for path in SCHEMA_DIR.glob("*.json"):
-        doc = json.loads(path.read_text())
+        doc = json.loads(path.read_text(encoding="utf-8"))
         by_ref[path.name] = doc
         if "$id" in doc:
             by_ref[doc["$id"]] = doc

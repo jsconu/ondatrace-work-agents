@@ -1,0 +1,388 @@
+"""One person's workspace: their records, the teams they've joined, and their hub.
+
+This module owns the pipeline every caller needs: build the access model from
+joined teams, merge personal and approved team records, run detection, build
+the hub view, and point out what needs attention. Storage sits behind two
+seams:
+
+- Personal storage: PersonalFolder (records.json in the person's folder) or
+  MemoryPersonal (tests and other callers).
+- Team storage: TeamFolderSource (a shared group folder) or MemoryTeam.
+
+The skill's command line only parses arguments and calls this module, so the
+whole team flow can be tested in-process with the memory adapters.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+from pathlib import Path
+
+from .access import build_model
+from .contracts import ContractError, validate_record, write_record
+from .entity_resolution import suggest_matches
+from .organization import Organization
+from .pipeline import apply
+from .sharing import TeamFolder, approve, preview, propose
+from .views import build_view
+
+
+# Sync conflict copies ----------------------------------------------------------
+
+# OneDrive adds "-COMPUTERNAME", Google Drive " (1)", Dropbox " (name's conflicted copy date)".
+CONFLICT_COPY = re.compile(r"(-[A-Z][A-Z0-9]{2,}(-[A-Z0-9]+)*| \(\d+\)| \([^)]*conflict[^)]*\))$", re.IGNORECASE)
+
+
+def conflict_copies(folder):
+    """Files a sync service created when two devices edited at once. Never read, only reported."""
+    folder = Path(folder)
+    if not folder.exists():
+        return []
+    found = []
+    for path in sorted(folder.rglob("*.json")):
+        stem = path.stem.split("@")[0]
+        if CONFLICT_COPY.search(stem) and not re.fullmatch(r"[a-z0-9-]+", stem):
+            found.append(path)
+    return found
+
+
+# Personal storage --------------------------------------------------------------
+
+class PersonalFolder:
+    """profile.json, records.json and state.json in one private folder."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+
+    def _read(self, name, default=None):
+        target = self.path / name
+        return json.loads(target.read_text(encoding="utf-8")) if target.exists() else default
+
+    def _write(self, name, data):
+        (self.path / name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+    def profile(self):
+        profile = self._read("profile.json")
+        if profile is None:
+            raise ContractError(f"no profile in {self.path}. Run init first.")
+        return profile
+
+    def save_profile(self, profile):
+        self._write("profile.json", profile)
+
+    def records(self):
+        return {r["id"]: r for r in self._read("records.json", [])}
+
+    def save_records(self, records):
+        self._write("records.json", sorted(records.values(), key=lambda r: r["id"]))
+
+    def state(self):
+        return self._read("state.json", {"last_refresh": None})
+
+    def save_state(self, state):
+        self._write("state.json", state)
+
+    def save_hub(self, text):
+        (self.path / "hub.md").write_text(text, encoding="utf-8")
+
+
+class MemoryPersonal:
+    def __init__(self, profile, records=(), state=None):
+        self._profile = copy.deepcopy(profile)
+        self._records = {r["id"]: copy.deepcopy(r) for r in records}
+        self._state = state or {"last_refresh": None}
+        self.hub = None
+
+    def profile(self):
+        return copy.deepcopy(self._profile)
+
+    def save_profile(self, profile):
+        self._profile = copy.deepcopy(profile)
+
+    def records(self):
+        return copy.deepcopy(self._records)
+
+    def save_records(self, records):
+        self._records = copy.deepcopy(records)
+
+    def state(self):
+        return dict(self._state)
+
+    def save_state(self, state):
+        self._state = dict(state)
+
+    def save_hub(self, text):
+        self.hub = text
+
+
+# Team storage ------------------------------------------------------------------
+
+class TeamFolderSource:
+    """A shared group folder: members.json, proposals/, contributions/, index.json."""
+
+    def __init__(self, root, group):
+        self.root, self.group = Path(root), group
+        doc_path = self.root / group / "members.json"
+        if not doc_path.exists():
+            raise ContractError(f"{self.root / group} has no members.json. The publisher runs team-init first.")
+        doc = json.loads(doc_path.read_text(encoding="utf-8"))
+        self.members, self.publisher = list(doc["members"]), doc["publisher"]
+        org_path = self.root / group / "organization.json"
+        self.organization = json.loads(org_path.read_text(encoding="utf-8")) if org_path.exists() else None
+
+    @classmethod
+    def from_proposal_path(cls, path):
+        path = Path(path)
+        return cls(path.parents[3], path.parents[2].name)  # <root>/<group>/proposals/<person>/<record>.json
+
+    def _folder(self, model):
+        return TeamFolder(self.root, self.group, model, self.publisher)
+
+    def read(self, who, model):
+        return self._folder(model).read(who)
+
+    def conflicts(self, who, model):
+        return self._folder(model).conflicts(who)
+
+    def submit(self, proposal):
+        target = self.root / self.group / "proposals" / proposal["proposed_by"] / f"{proposal['source']}.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(proposal, indent=2) + "\n", encoding="utf-8")
+        return target
+
+    def pending(self, who=None):
+        if who is not None and who != self.publisher:
+            raise ContractError(f"only {self.publisher} reviews proposals for {self.group}")
+        base = self.root / self.group / "proposals"
+        found = sorted(base.glob("*/*.json")) if base.exists() else []
+        return [p for p in found if not json.loads(p.read_text(encoding="utf-8")).get("approved_by")]
+
+    def load(self, handle):
+        path = Path(handle)
+        if not path.exists():
+            raise ContractError(f"no proposal at {path}")
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def accept(self, handle, approved, model):
+        folder = self._folder(model)
+        current = next((r for r in folder.read(approved["approved_by"]) if r["id"] == approved["record"]["id"]), None)
+        folder.contribute(approved, None if current is None else current["version"])
+        report = folder.publish(approved["approved_by"])
+        Path(handle).write_text(json.dumps(approved, indent=2) + "\n", encoding="utf-8")
+        return report
+
+
+class MemoryTeam:
+    """A team in memory, with the same rules: approval first, versions checked."""
+
+    def __init__(self, group, members, publisher, organization=None):
+        self.group, self.members, self.publisher = group, list(members), publisher
+        self.organization = organization
+        self.records, self.proposals, self._conflicts = {}, [], []
+
+    def read(self, who, model):
+        return [copy.deepcopy(r) for r in sorted(self.records.values(), key=lambda r: r["id"])] if who in self.members else []
+
+    def conflicts(self, who, model):
+        return list(self._conflicts) if who in self.members else []
+
+    def submit(self, proposal):
+        self.proposals.append(copy.deepcopy(proposal))
+        return len(self.proposals) - 1
+
+    def pending(self, who=None):
+        if who is not None and who != self.publisher:
+            raise ContractError(f"only {self.publisher} reviews proposals for {self.group}")
+        return [i for i, p in enumerate(self.proposals) if not p.get("approved_by")]
+
+    def load(self, handle):
+        return copy.deepcopy(self.proposals[handle])
+
+    def accept(self, handle, approved, model):
+        self.records, _ = write_record(self.records, approved["record"], model)
+        self.proposals[handle] = copy.deepcopy(approved)
+        return {"applied": [approved["record"]["id"]], "conflicts": []}
+
+
+# The workspace -----------------------------------------------------------------
+
+class Workspace:
+    def __init__(self, personal, teams=(), registry=None):
+        self.personal, self.teams, self.registry = personal, list(teams), registry
+
+    @classmethod
+    def from_folder(cls, path, registry):
+        personal = PersonalFolder(path)
+        teams = [TeamFolderSource(t["path"], t["group"]) for t in personal.state().get("teams", [])]
+        return cls(personal, teams, registry)
+
+    # Model and records -----------------------------------------------------
+
+    def model(self, extra_teams=()):
+        """Me, plus the members of every team I've joined."""
+        profile = self.personal.profile()
+        me = profile["identity"]
+        teams = self.teams + [t for t in extra_teams if t not in self.teams]
+        people = {me} | {m for t in teams for m in t.members}
+        return build_model({
+            "identities": [{"id": p, "display_name": p, "role": profile["title"] if p == me else "teammate",
+                            "demo_viewer": False} for p in sorted(people)],
+            "groups": [{"id": t.group, "members": t.members} for t in teams],
+        })
+
+    def add(self, items, today):
+        """Add or change personal records. Saving the same thing twice changes nothing."""
+        profile = self.personal.profile()
+        me = profile["identity"]
+        model = self.model()
+        store = self.personal.records()
+        for item in items:
+            if item.get("owner", me) != me:
+                raise ContractError(f"{item.get('id')}: in a personal hub every record is yours. "
+                                    f"Put the other person in data.waiting_on.")
+            record = dict(item)
+            record.setdefault("owner", me)
+            record.setdefault("basis", "observed")
+            record.setdefault("status", "open")
+            record["audience"] = f"personal:{me}"
+            validate_record(dict(record, version=1), model)
+            store, _ = write_record(store, record, model, stamp={"updated_date": today})
+        self.personal.save_records(store)
+        return len(items)
+
+    def done(self, record_id, today):
+        store = self.personal.records()
+        if record_id not in store:
+            raise ContractError(f"no record named {record_id}")
+        self.add([dict(store[record_id], status="done")], today)
+
+    def combined(self):
+        """Personal records plus approved records from every joined team. Returns (store, model, notes)."""
+        me = self.personal.profile()["identity"]
+        model = self.model()
+        store = self.personal.records()
+        origin = {rid: "yours" for rid in store}
+        notes = []
+        for team in self.teams:
+            for record in team.read(me, model):
+                if record["id"] in store:
+                    clash = "one of yours" if origin[record["id"]] == "yours" else f"a record from {origin[record['id']]}"
+                    notes.append(f"A record from {team.group} is hidden because {clash} is also named "
+                                 f"{record['id']}.")
+                    continue
+                store[record["id"]] = record
+                origin[record["id"]] = team.group
+            if team.publisher == me:
+                notes += [c["question"] for c in team.conflicts(me, model)]
+        return store, model, notes
+
+    def organization(self, model):
+        """The organization the publishers of my teams provided, if any.
+
+        Relationships from every joined team are combined. Each team's file is
+        written only by its publisher; relationships still pass the same checks
+        (known people, valid audience, verified before granting anything).
+        """
+        docs = [t.organization for t in self.teams if getattr(t, "organization", None)]
+        if not docs:
+            return None
+        relationships = [r for d in docs for r in d.get("relationships", [])
+                         if r["from"] in model["identities"] and r.get("audience") in model["groups"]]
+        thresholds = [d["escalation_threshold"] for d in docs if d.get("escalation_threshold") is not None]
+        status = {k: v for d in docs for k, v in d.get("people_status", {}).items()}
+        return Organization(relationships, model, people_status=status,
+                            escalation_threshold=min(thresholds) if thresholds else None)
+
+    # The hub ---------------------------------------------------------------
+
+    def refresh(self, today, render):
+        """Rebuild the hub. render(view, title) turns the view into text. Returns (text, view, alerts for me)."""
+        profile = self.personal.profile()
+        if not profile["confirmed"]:
+            raise ContractError("confirm the profile before building the hub")
+        me = profile["identity"]
+        state = self.personal.state()
+        since = state.get("last_refresh")
+        store, model, notes = self.combined()
+        store, _, alerts = apply(store, [], 0, model, today=today, org=self.organization(model))
+        view = build_view(me, profile, store, model, self.registry, since=since)
+        notes += self._unshared_promises(store, me)
+        notes += self._possible_duplicates(view, store, me)
+        for folder in self._folders():
+            for path in conflict_copies(folder):
+                notes.append(f"{path.name} in {path.parent} looks like a sync conflict copy. Compare it with the "
+                             f"original, keep the right one and delete the other. The hub ignores it until then.")
+        text = render(view, profile["title"])
+        if notes:
+            text += "\n## Needs your attention\n\n" + "\n".join(f"- {n}" for n in notes) + "\n"
+        text += f"\nRefreshed {today}." + (f" Changes shown since {since}." if since else "") + "\n"
+        self.personal.save_hub(text)
+        self.personal.save_state(dict(state, last_refresh=today))
+        return text, view, [a for a in alerts if a["to"] == me]
+
+    def _folders(self):
+        folders = [self.personal.path] if hasattr(self.personal, "path") else []
+        return folders + [t.root / t.group for t in self.teams if hasattr(t, "root")]
+
+    @staticmethod
+    def _possible_duplicates(view, store, me, limit=3):
+        """Records I can see that may be the same as one of mine. Suggestions only."""
+        visible = [store[rid] for rid in view["records"] if rid in store]
+        notes = []
+        for match in suggest_matches(visible, kinds=("work_item", "initiative", "commitment")):
+            a, b = store[match["a"]], store[match["b"]]
+            if me not in (a["owner"], b["owner"]):
+                continue
+            notes.append(f"{a['id']} and {b['id']} may be the same thing (both mention {', '.join(match['shared'])}). "
+                         f"Link them if so, or mark them as different.")
+            if len(notes) == limit:
+                break
+        return notes
+
+    @staticmethod
+    def _unshared_promises(store, me):
+        """My private promises that depend on someone else's work, so they can't be told."""
+        notes = []
+        for conflict in sorted((r for r in store.values() if r["kind"] == "conflict" and r["status"] == "open"
+                                and r["audience"] == f"personal:{me}"), key=lambda r: r["id"]):
+            others = sorted({store[w]["owner"] for w in conflict["data"]["blocking"] if store[w]["owner"] != me})
+            if others:
+                promise = conflict["about"][0]
+                notes.append(f"{promise} depends on work by {', '.join(others)}, who can't see your promise. "
+                             f"Share it with your team so they're told: share {promise} --summary \"...\"")
+        return notes
+
+    # Sharing ---------------------------------------------------------------
+
+    def share(self, record_id, team, summary, fields=(), submit=True):
+        """Propose a summary of one of my records to a team. Returns (handle, preview text).
+
+        With submit=False nothing is written and the handle is None, so the person can
+        read the preview before anything reaches the team folder.
+        """
+        profile = self.personal.profile()
+        me = profile["identity"]
+        store = self.personal.records()
+        if record_id not in store:
+            raise ContractError(f"no record named {record_id} in your hub")
+        model = self.model([team])
+        team_store = {r["id"]: r for r in team.read(me, model)}
+        proposal = propose(store[record_id], me, team.group, summary, {**team_store, **store}, model,
+                           shared_id=f"{me}-{record_id}", include_fields=fields)
+        source = store[record_id]
+        proposal["record"]["source"] = {"id": f"record:{source['id']}", "revision": str(source["version"])}
+        handle = team.submit(proposal) if submit else None
+        return handle, preview(proposal, model)
+
+    def approve(self, team, handle):
+        """The team's publisher approves one proposal and publishes it."""
+        me = self.personal.profile()["identity"]
+        proposal = team.load(handle)
+        if proposal.get("approved_by"):
+            return f"Already approved by {proposal['approved_by']}."
+        approved = approve(proposal, me, {team.group: [team.publisher]})
+        report = team.accept(handle, approved, self.model([team]))
+        flagged = f" {len(report['conflicts'])} edit(s) need reconciling." if report["conflicts"] else ""
+        return f"Approved and published {proposal['record']['id']} to {team.group}.{flagged}"

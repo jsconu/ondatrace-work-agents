@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/jsconu/ondatrace-work-agents/schemas/record.schema.json",
+  "$id": "record.schema.json",
   "title": "Shared record",
   "description": "A claim someone can verify, challenge and update. Every record names an owner, an audience and a basis.",
   "type": "object",

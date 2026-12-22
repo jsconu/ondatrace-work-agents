@@ -58,10 +58,10 @@ class PersonalFolder:
 
     def _read(self, name, default=None):
         target = self.path / name
-        return json.loads(target.read_text()) if target.exists() else default
+        return json.loads(target.read_text(encoding="utf-8")) if target.exists() else default
 
     def _write(self, name, data):
-        (self.path / name).write_text(json.dumps(data, indent=2) + "\n")
+        (self.path / name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
     def profile(self):
         profile = self._read("profile.json")
@@ -85,7 +85,7 @@ class PersonalFolder:
         self._write("state.json", state)
 
     def save_hub(self, text):
-        (self.path / "hub.md").write_text(text)
+        (self.path / "hub.md").write_text(text, encoding="utf-8")
 
 
 class MemoryPersonal:
@@ -127,10 +127,10 @@ class TeamFolderSource:
         doc_path = self.root / group / "members.json"
         if not doc_path.exists():
             raise ContractError(f"{self.root / group} has no members.json. The publisher runs team-init first.")
-        doc = json.loads(doc_path.read_text())
+        doc = json.loads(doc_path.read_text(encoding="utf-8"))
         self.members, self.publisher = list(doc["members"]), doc["publisher"]
         org_path = self.root / group / "organization.json"
-        self.organization = json.loads(org_path.read_text()) if org_path.exists() else None
+        self.organization = json.loads(org_path.read_text(encoding="utf-8")) if org_path.exists() else None
 
     @classmethod
     def from_proposal_path(cls, path):
@@ -149,7 +149,7 @@ class TeamFolderSource:
     def submit(self, proposal):
         target = self.root / self.group / "proposals" / proposal["proposed_by"] / f"{proposal['source']}.json"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(proposal, indent=2) + "\n")
+        target.write_text(json.dumps(proposal, indent=2) + "\n", encoding="utf-8")
         return target
 
     def pending(self, who=None):
@@ -157,20 +157,20 @@ class TeamFolderSource:
             raise ContractError(f"only {self.publisher} reviews proposals for {self.group}")
         base = self.root / self.group / "proposals"
         found = sorted(base.glob("*/*.json")) if base.exists() else []
-        return [p for p in found if not json.loads(p.read_text()).get("approved_by")]
+        return [p for p in found if not json.loads(p.read_text(encoding="utf-8")).get("approved_by")]
 
     def load(self, handle):
         path = Path(handle)
         if not path.exists():
             raise ContractError(f"no proposal at {path}")
-        return json.loads(path.read_text())
+        return json.loads(path.read_text(encoding="utf-8"))
 
     def accept(self, handle, approved, model):
         folder = self._folder(model)
         current = next((r for r in folder.read(approved["approved_by"]) if r["id"] == approved["record"]["id"]), None)
         folder.contribute(approved, None if current is None else current["version"])
         report = folder.publish(approved["approved_by"])
-        Path(handle).write_text(json.dumps(approved, indent=2) + "\n")
+        Path(handle).write_text(json.dumps(approved, indent=2) + "\n", encoding="utf-8")
         return report
 
 
@@ -356,8 +356,12 @@ class Workspace:
 
     # Sharing ---------------------------------------------------------------
 
-    def share(self, record_id, team, summary, fields=()):
-        """Propose a summary of one of my records to a team. Returns (handle, preview text)."""
+    def share(self, record_id, team, summary, fields=(), submit=True):
+        """Propose a summary of one of my records to a team. Returns (handle, preview text).
+
+        With submit=False nothing is written and the handle is None, so the person can
+        read the preview before anything reaches the team folder.
+        """
         profile = self.personal.profile()
         me = profile["identity"]
         store = self.personal.records()
@@ -369,7 +373,7 @@ class Workspace:
                            shared_id=f"{me}-{record_id}", include_fields=fields)
         source = store[record_id]
         proposal["record"]["source"] = {"id": f"record:{source['id']}", "revision": str(source["version"])}
-        handle = team.submit(proposal)
+        handle = team.submit(proposal) if submit else None
         return handle, preview(proposal, model)
 
     def approve(self, team, handle):

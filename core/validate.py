@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def load(folder: Path, name: str) -> dict:
-    return json.loads((folder / name).read_text())
+    return json.loads((folder / name).read_text(encoding="utf-8"))
 
 
 def validate_scenario(folder: Path) -> list:
@@ -32,7 +32,7 @@ def validate_scenario(folder: Path) -> list:
         events_doc = load(folder, "events.json")
         check_schema("events.schema.json", events_doc, "events.json")
         expected = load(folder, "expected.json")
-        registry = json.loads((ROOT / "modules" / "registry.json").read_text())
+        registry = json.loads((ROOT / "modules" / "registry.json").read_text(encoding="utf-8"))
 
         validate_record_set(baseline, model)
         for phase, spec in expected["phases"].items():
@@ -52,11 +52,11 @@ def validate_scenario(folder: Path) -> list:
 
 def validate_profiles(folder: Path) -> list:
     from .profile import compose
-    registry = json.loads((ROOT / "modules" / "registry.json").read_text())
+    registry = json.loads((ROOT / "modules" / "registry.json").read_text(encoding="utf-8"))
     problems = []
     for path in sorted(folder.glob("*.json")):
         try:
-            compose(json.loads(path.read_text()), registry)
+            compose(json.loads(path.read_text(encoding="utf-8")), registry)
         except ContractError as error:
             problems.append(f"{path.name}: {error}")
     return problems
