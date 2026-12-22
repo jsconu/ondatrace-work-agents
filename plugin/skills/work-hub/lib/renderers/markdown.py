@@ -7,14 +7,6 @@ from __future__ import annotations
 
 from core.profile import compose, usable_decision_rights
 
-LABELS = {
-    "agile_board": "Agile board", "review_inbox": "Review inbox",
-    "roadmap": "Roadmap", "ondatrace_today": "Today", "dependency_map": "Dependency map",
-    "decision_log": "Decision log", "kpi_exceptions": "KPI exceptions",
-    "decisions_due": "Decisions due", "intake_queue": "Intake queue", "recurring_checklist": "Recurring checklist",
-    "what_changed": "What changed?", "my_next_actions": "My next actions", "waiting_on_others": "Waiting on others",
-}
-
 
 def render_preview(profile: dict, registry: dict) -> str:
     lines = [f"# Work profile: {profile['title']}", "", "## What you're responsible for", ""]
@@ -36,7 +28,7 @@ def render_preview(profile: dict, registry: dict) -> str:
             lines.append(f"- {d['summary']} *(not used until someone authorizes it)*")
     lines += ["", f"## Your workspace ({profile['layout']['mode']})", ""]
     for i, entry in enumerate(compose(profile, registry), 1):
-        label = entry.get("title") or LABELS.get(entry["type"], entry["type"])
+        label = entry.get("title") or registry["modules"][entry["type"]]["label"]
         lines.append(f"{i}. {label}")
     lines += ["", "For each module: keep, move, remove, or tell me about missing work."]
     if profile["sharing"].get("private_topics"):

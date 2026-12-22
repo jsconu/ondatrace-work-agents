@@ -6,18 +6,7 @@ is worded.
 
 from __future__ import annotations
 
-from renderers.markdown import LABELS
-
 BRIEF_LIMIT = 5
-EMPTY = {
-    "ondatrace_today": "no plan looks better than its evidence",
-    "review_inbox": "nothing waiting",
-    "decisions_due": "no decisions due",
-    "kpi_exceptions": "no exceptions",
-    "waiting_on_others": "nothing outstanding",
-    "what_changed": "no changes that affect you",
-    "my_next_actions": "see the next step above",
-}
 
 
 def _top(view: dict, name, role: str) -> list:
@@ -41,9 +30,9 @@ def render_hub(view: dict, name, role: str) -> str:
         lines += ["## Needs your action", ""] + [_act_line(e) for e in view["needs_you"]] + [""]
     quiet = []
     for module in view["modules"]:
-        label = module["title"] or LABELS.get(module["type"], module["type"])
+        label = module["title"]
         if module["empty"]:
-            quiet.append(f"- {label}: {EMPTY.get(module['type'], 'nothing here')}")
+            quiet.append(f"- {label}: {module['when_empty']}")
             continue
         lines += [f"## {label}", ""]
         for item in module["items"]:

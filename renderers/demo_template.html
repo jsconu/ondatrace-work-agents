@@ -96,7 +96,6 @@ aside{display:grid;gap:14px;align-content:start}
   const D = JSON.parse(document.getElementById('data').textContent);
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const EMPTY = {review_inbox:'nothing waiting',decisions_due:'no decisions due',kpi_exceptions:'no exceptions',waiting_on_others:'nothing outstanding',what_changed:'no changes that affect you',my_next_actions:'see the next step',intake_queue:'nothing new'};
   let person = 'proj-1', phase = 0;
   try { const s = JSON.parse(localStorage.getItem('owa-demo') || '{}'); if (D.people.some(p => p.id === s.person)) person = s.person; if (D.phases[s.phase]) phase = s.phase; } catch (e) {}
 
@@ -117,11 +116,10 @@ aside{display:grid;gap:14px;align-content:start}
     $('nextwho').textContent = `${who.name}'s next step`;
     $('count').textContent = v.records_visible;
     const full = v.modules.filter(m => !m.empty), empty = v.modules.filter(m => m.empty);
-    const label = m => m.title || D.labels[m.type] || m.type;
-    let html = full.map(m => `<div class="mod"><h3>${esc(label(m))}</h3>${m.items.map(it =>
+    let html = full.map(m => `<div class="mod"><h3>${esc(m.title)}</h3>${m.items.map(it =>
       `<div class="item${it.flagged ? ' flag' : ''}">${it.reason ? `<div class="why">${esc(it.reason)}</div>` : ''}<div>${esc(it.summary)} ${it.basis ? `<span class="basis">${esc(it.basis)}</span>` : ''}</div>${it.evidence.length ? `<ul class="links">${it.evidence.map(r => `<li>${esc(v.records[r].summary)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`).join('');
     if (!full.length && !v.records_visible) html = `<div class="nothing">No shared records here. ${esc(who.name)} isn't part of this project, so the workspace shows no project, no counts and no search results from it.</div>`;
-    html += `<div class="empties">${empty.map(m => `<span class="empty">${esc(label(m))}: ${esc(EMPTY[m.type] || 'nothing here')}</span>`).join('')}</div>`;
+    html += `<div class="empties">${empty.map(m => `<span class="empty">${esc(m.title)}: ${esc(m.when_empty)}</span>`).join('')}</div>`;
     $('mods').innerHTML = html;
     $('promisecard').hidden = !v.promises.length;
     $('promise').innerHTML = v.promises.map(p => `<p style="margin:0">${esc(p.summary)}</p>`).join('');

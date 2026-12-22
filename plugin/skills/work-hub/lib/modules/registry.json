@@ -1,45 +1,71 @@
 {
   "version": 2,
-  "note": "Fixed component library. The agent picks a configuration from these types and a renderer validates it. It never generates executable UI code. A module marked spans_responsibilities looks across all of a person's responsibilities instead of only the ones that selected it.",
+  "note": "Fixed component library. The agent picks a configuration from these types and a renderer validates it. It never generates executable UI code. A module marked spans_responsibilities looks across all of a person's responsibilities instead of only the ones that selected it. label is its name on the page and when_empty is what it says with nothing in it. What each one shows is in core/sections.py.",
   "modules": {
     "agile_board": {
+      "label": "Agile board",
+      "when_empty": "nothing here",
       "ordering": "Blocked and near due first within each column"
     },
     "review_inbox": {
+      "label": "Review inbox",
+      "when_empty": "nothing waiting",
       "ordering": "Time waiting and consequence of delay"
     },
     "roadmap": {
+      "label": "Roadmap",
+      "when_empty": "nothing here",
       "ordering": "By objective"
     },
     "ondatrace_today": {
+      "label": "Today",
+      "when_empty": "no plan looks better than its evidence",
       "ordering": "Impact on commitments, urgency and evidence quality"
     },
     "dependency_map": {
+      "label": "Dependency map",
+      "when_empty": "nothing here",
       "ordering": "Impact on commitments, urgency and evidence quality"
     },
     "decision_log": {
+      "label": "Decision log",
+      "when_empty": "nothing here",
       "ordering": "Latest useful decision date"
     },
     "kpi_exceptions": {
+      "label": "KPI exceptions",
+      "when_empty": "no exceptions",
       "ordering": "Threshold breach"
     },
     "decisions_due": {
+      "label": "Decisions due",
+      "when_empty": "no decisions due",
       "ordering": "Latest useful decision date"
     },
     "intake_queue": {
+      "label": "Intake queue",
+      "when_empty": "nothing new",
       "ordering": "Service deadline and waiting time"
     },
     "recurring_checklist": {
+      "label": "Recurring checklist",
+      "when_empty": "nothing here",
       "ordering": "Service deadline and waiting time"
     },
     "what_changed": {
+      "label": "What changed?",
+      "when_empty": "no changes that affect you",
       "ordering": "Most recent first",
       "spans_responsibilities": true
     },
     "my_next_actions": {
+      "label": "My next actions",
+      "when_empty": "see the next step above",
       "ordering": "Consequence of delay"
     },
     "waiting_on_others": {
+      "label": "Waiting on others",
+      "when_empty": "nothing outstanding",
       "ordering": "Time waiting",
       "spans_responsibilities": true
     }

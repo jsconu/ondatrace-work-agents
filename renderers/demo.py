@@ -14,7 +14,6 @@ from pathlib import Path
 from core.access import build_model
 from core.replay import replay
 from core.views import build_view
-from renderers.markdown import LABELS
 
 ROOT = Path(__file__).resolve().parent.parent
 ACME = ROOT / "examples" / "acme"
@@ -56,7 +55,7 @@ def build_data() -> dict:
             ]
             views[person["id"]] = view
         phases.append({"id": phase, "day": spec["as_of_day"], "story": story, "views": views})
-    return {"people": people, "phases": phases, "labels": LABELS}
+    return {"people": people, "phases": phases}
 
 
 def main() -> None:

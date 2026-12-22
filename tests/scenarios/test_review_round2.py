@@ -209,6 +209,11 @@ class Leftovers(unittest.TestCase):
         self.assertEqual(s["duplicate-work-w-1-w-2"]["data"]["derived_by"], "detectors")
         self.assertNotIn("derived_by", s["commitment-a"].get("data", {}))
 
-    def test_every_module_with_flags_has_one_rule(self):
-        from core.views import FLAG_RULES
-        self.assertLessEqual(set(FLAG_RULES), set(REGISTRY["modules"]))
+    def test_every_section_has_one_definition(self):
+        """A section needs its block in core.sections and its words in the registry, and must show something."""
+        from core.sections import SECTIONS, Section
+        self.assertEqual(set(SECTIONS), set(REGISTRY["modules"]))
+        for name, section in SECTIONS.items():
+            with self.subTest(section=name):
+                self.assertTrue(type(section).flags is not Section.flags or type(section).lists is not Section.lists)
+                self.assertTrue(REGISTRY["modules"][name]["label"] and REGISTRY["modules"][name]["when_empty"])

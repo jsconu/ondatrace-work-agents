@@ -321,13 +321,6 @@ class Layouts(Folders):
         self.assertNotIn("Idea intake", text)
         self.hub("me", "edit", "move", "decision_log", "--position", "0")
 
-    def test_every_module_lists_something(self):
-        """A section with no rule for what it shows would always look empty."""
-        source = (ROOT / "core" / "views.py").read_text(encoding="utf-8")
-        registry = json.loads((ROOT / "modules" / "registry.json").read_text(encoding="utf-8"))
-        for module in registry["modules"]:
-            self.assertRegex(source, re.escape(f'"{module}"'), module)
-
 
 class Wording(Folders):
     def test_people_see_workspace(self):
