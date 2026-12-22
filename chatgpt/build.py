@@ -43,6 +43,8 @@ def build(out):
         parser.error("Use a fresh personal workspace without linked folders")
 """
     files["scripts/hub.py"] = cli.replace(marker, marker + guard).encode()
+    files["scripts/continuity.py"] = (HERE / "continuity.py").read_bytes()
+    files["references/continuity.md"] = (HERE / "continuity.md").read_bytes()
     files["SKILL.md"] = f"---\nname: {NAME}\ndescription: {DESCRIPTION}\n---\n\n{body}".encode()
     out.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(out, "w") as archive:

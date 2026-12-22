@@ -1,8 +1,14 @@
 # Org Agents for ChatGPT
 
-**Developer preview.** [Download the skill ZIP](https://raw.githubusercontent.com/jsconu/ondatrace-work-agents/chatgpt-skills-preview/chatgpt/ondatrace-org-agents.zip) or [inspect the instructions](instructions.md). This build has local package checks. ChatGPT upload, scanning and live response quality still need verification on an eligible account.
+**Developer preview.** [Download the skill ZIP](https://raw.githubusercontent.com/jsconu/ondatrace-work-agents/chatgpt-skills-preview/chatgpt/ondatrace-org-agents.zip) or [inspect the instructions](instructions.md). Installation and connector availability vary by workspace.
 
 Build a personal workspace around your role. The ZIP includes the Python workspace engine, module registry and schemas. The preview blocks team commands and linked team folders. If scripts cannot run, expect a manual draft. Save your own reviewed snapshot between sessions.
+
+## Continue across chats
+
+Ask to save a reviewed project snapshot in your private Library. In a new private chat, ask to resume the project by its key, or attach the latest private JSON. All three Ondatrace previews use the same format. Keep the original private.
+
+For a refresh, name the specific file, issue or thread to check through an authorized connected app. Refreshes run on request. For team use, review a separate short summary and approve the audience before exporting. Export sends nothing. Verify membership and permissions independently before sharing. See the [save and handoff guide](continuity.md).
 
 ## Try it
 
